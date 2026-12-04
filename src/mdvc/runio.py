@@ -34,7 +34,8 @@ def _git(*args: str) -> str | None:
         return None
 
 
-def write_manifest(run_dir: Path, cfg: dict, extra: dict | None = None) -> dict:
+def write_manifest(run_dir: Path, cfg: dict, extra: dict | None = None,
+                   name: str = "manifest.json") -> dict:
     versions = {}
     for p in PKGS:
         try:
@@ -67,7 +68,7 @@ def write_manifest(run_dir: Path, cfg: dict, extra: dict | None = None) -> dict:
         **(extra or {}),
     }
     dump_config(cfg, run_dir / "config.resolved.yaml")
-    with open(run_dir / "manifest.json", "w") as f:
+    with open(run_dir / name, "w") as f:
         json.dump(man, f, indent=2, default=str)
     return man
 
@@ -82,7 +83,7 @@ class JsonlWriter:
             return set()
         ids = set()
         for rec in read_jsonl(self.path):
-            if key in rec:
+            if key in rec and not rec.get("error"):  # failed videos are retried on resume
                 ids.add(rec[key])
         return ids
 

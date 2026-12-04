@@ -42,6 +42,13 @@ model:
   use_native: false          # true = Marlin's own caption()/find(); only valid with default video settings
   chat_template_kwargs: {}   # extra template variables (Qwen control sets enable_thinking: false)
   use_kernels: false         # true: fetch prebuilt kernels from the HF kernels hub (needs `pip install kernels`)
+  # Decoding baselines for the paper's Table 2, e.g.
+  #   --set model.generation_kwargs.repetition_penalty=1.1
+  #   --set model.generation_kwargs.no_repeat_ngram_size=4
+  generation_kwargs: {}
+  loop_stop: false           # stop decoding as soon as the stage-1 loop detector fires
+  nan_guard: false           # raise on non-finite logits (on by default in kaggle.yaml, fp16)
+  nan_fallback_dtype: null   # e.g. float32: reload once and retry the video after a NaN
   caption:
     max_new_tokens: 2048
     do_sample: false
@@ -73,6 +80,42 @@ eval:
   # shrinks with length; above 384 s (768 frames) frames also thin out.
   duration_buckets: [0, 60, 120, 240, 384, 100000]
   bootstrap: 1000
+
+# Training-free method (src/mdvc/method). Stages run in the order given to
+# scripts/run_method.py --stages, e.g. "loops+merge+verify". Thresholds here are
+# starting points; tune them on a dev split only (never on the test videos).
+method:
+  loops:
+    mode: truncate           # truncate | drop
+    restart_delta: 1.0       # s; start-time jump backwards that counts as a restart
+    recur_tiou: 0.7
+    recur_sim: 0.8
+    stall_sim: 0.9
+    stall_gap: 1.0
+    stall_min_run: 3
+    clamp_to_duration: true
+    similarity: jaccard
+  merge:
+    tau: 0.5                 # tIoU for overlap merge
+    sigma: 0.5               # caption similarity for overlap merge
+    max_gap: 0.0             # s; > 0 enables adjacent merge
+    sigma_adjacent: 0.7
+    span: union              # union | mean
+    caption: longer          # longer | first
+    similarity: jaccard
+  verify:
+    pad_abs: 5.0
+    pad_rel: 0.5
+    min_window: 8.0
+    rule: agreement          # valid | agreement | consistency
+    min_agreement: 0.1
+    wide_factor: 2.0
+    min_consistency: 0.5
+    min_len: 0.5
+    drop_ungrounded: false
+    drop_on_reject: false
+    total_pixels: null       # null = same budget as captioning
+    max_events: 40
 
 pilot:
   window_pad_abs: 5.0        # seconds added on both sides of each coarse event

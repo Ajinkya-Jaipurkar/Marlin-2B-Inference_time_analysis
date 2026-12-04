@@ -119,6 +119,39 @@ applied), `predictions.jsonl` (raw text + parsed events + per-call time/VRAM +
 the real `video_input`: grid, frames, frame size, visual tokens), `metrics.json`, `per_video.<system>.jsonl`,
 `failures.jsonl` and `annotate.csv`. Runs resume: rerun with `--run-dir` after a crash.
 
+## Method (training-free, `src/mdvc/method`)
+
+Three stages, each switchable and run in any order by `scripts/run_method.py` on a
+cached baseline run, so ablations never re-caption:
+
+| Stage | What it does | Cost | Key settings (`configs/base.yaml: method`) |
+|---|---|---|---|
+| `loops` | Cuts generation loops in emission order: start time jumps back (restart), an earlier event recurs (tIoU + caption similarity), one caption walks along the timeline (stall). Truncate at the first firing, or drop only offenders. Clamps to the video length. | CPU | `mode`, `restart_delta`, `recur_tiou`, `recur_sim`, `stall_*` |
+| `merge` | Temporal NMS plus caption-similarity merging of duplicates; optional adjacent merge. | CPU | `tau`, `sigma`, `max_gap`, `span` (union/mean), `caption` (longer/first) |
+| `verify` | Self-verification: re-grounds each event with the model's own `find()` on a local window (native 2 FPS, the pixel budget spent on the window). Keeps the refined span only under a rule: `valid`, `agreement` with the caption span, or `consistency` across two window sizes. Can drop events `find()` cannot ground. | 1-2 `find()` calls per event | `pad_*`, `rule`, `min_agreement`, `min_consistency`, `drop_ungrounded`, `total_pixels` |
+
+```bash
+uv run python scripts/run_method.py --config configs/local.yaml \
+    --baseline runs/local/baseline-<stamp> \
+    --ablate "loops,loops+merge,loops+merge+verify,loops+verify"
+```
+
+Each video's record keeps `raw` plus one system per combination, a per-stage log
+of what fired and why (`method_log`), and GPU seconds per combination
+(`cost_s.<combo>.standalone`). `find()` calls are cached across combinations.
+Tune thresholds on a dev split only.
+
+Decoding baselines for comparison use the same baseline runner:
+`--set model.generation_kwargs.repetition_penalty=1.1`,
+`--set model.generation_kwargs.no_repeat_ngram_size=4`, or
+`--set model.loop_stop=true` (stop decoding when the loop detector fires).
+
+**Kaggle (full YouCook2 val, T4 x2):** `kaggle/full_val.ipynb` drives
+`kaggle/run_full_val.sh` (`smoke`, `baseline`, `method`, `control`,
+`control_method`, `eval`). It runs one process per GPU (`--shard i/n`, same run dir), fp16 with
+a NaN guard that reloads in fp32 once on non-finite logits, and attention
+fallback sdpa -> eager. The Qwen3.5-2B control uses `configs/kaggle_qwen.yaml`.
+
 ## Metrics
 
 Vid2Seq's evaluator (vendored from Scenic, Apache-2.0), scored with the COCO
@@ -182,5 +215,7 @@ sdpa`. Measured VRAM per call is in each predictions record
   (`profile.extra.parser_disagreement`).
 * Kaggle T4: fp16 for Qwen3.5 may overflow; the fast DeltaNet kernels may not
   build on sm_75. Measure seconds/video on 3 videos before spending GPU hours.
+* The method stages, runner, sharding and Kaggle scripts are tested on CPU with
+  stub models only; nothing in `kaggle/` has run on Kaggle yet.
 * `predict_grid` is checked against one measured clip; the logged real grid is
   authoritative.
