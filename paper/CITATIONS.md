@@ -65,3 +65,10 @@ before submission and correct any claim that the full paper does not support.
 * ZoomV (2504.01407): its page was rate-limited.
 * Qwen3.5: no technical report was found. Cite the Hugging Face model card once its revision is pinned.
 * The three surveys in the project uploads: Liu & Song 2025, Qasim et al. 2023 (arXiv 2311.02538), and Abdar et al. 2023 (arXiv 2304.11431). Add one survey if Related Work needs a pointer, after checking its metadata.
+
+**Added after the prior-work thread's cross-check (verified by me on arXiv):**
+* wang2024mmduet (2411.17991): title and authors checked, and the repetition passages in Sec. 6.2 read in full. The other thread gives EMNLP 2025 Findings as the venue; DBLP check needed.
+* baek2026rosdvc (2603.11439): the other thread gives CVPR 2026; DBLP check needed.
+* jung2024vtune (2411.12951): the other thread gives CVPR 2025; DBLP check needed.
+* liu2026videomind (2503.13444): arXiv comment "ICLR 2026 Camera Ready".
+* Still pending: Sketch-Ground-Refine (CVPR 2021), E2DVC (CVPR 2025), TimeExpert, Grounded-VideoLLM, Sali4Vid.
