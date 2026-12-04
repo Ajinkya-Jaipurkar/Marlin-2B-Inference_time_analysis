@@ -23,3 +23,18 @@
 \newcommand{\procFps}{2}
 \newcommand{\procMaxFrames}{768}
 \newcommand{\procLongFrameRes}{$128{\times}224$}  % per-frame size reached by long videos under the fixed pixel budget
+
+% ---------------------------------------------------------------------------
+% PROVISIONAL (n=20, YouCook2 val) -- intervention and pilot results reported
+% by the project's analysis runs on 2026-12-04. Replace each with the full-run
+% value and its run dir before submission. Every use in the text must carry
+% \prov{} so a reader sees it is provisional.
+\newcommand{\prov}{\textsuperscript{\dag}}  % dagger = provisional, n=20
+\newcommand{\provLoopCutGain}{+0.18}          % SODA_c (x100) gain from loop cutting
+\newcommand{\provLoopCutCI}{[+0.02, +0.38]}
+\newcommand{\provMergeDupes}{0}               % duplicates found by the merge stage
+\newcommand{\provFindTiouDelta}{$-$0.047}      % paired best-tIoU change, local find() vs caption-mode
+\newcommand{\provFindTiouCI}{[$-$0.070, $-$0.024]}
+\newcommand{\provVerifyFoneDelta}{$-$4.8}      % F1 change when find() is used as a verify stage
+\newcommand{\provSpanShrink}{about 50\%}      % span length shrinkage after find()
+\newcommand{\provAgreeAtFive}{38\%}           % caption-vs-find agreement at tIoU 0.5

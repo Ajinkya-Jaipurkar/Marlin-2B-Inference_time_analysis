@@ -1,5 +1,8 @@
 # Novelty check (2026-12-04)
 
+> **Update, same day:** the paper is now framed as an empirical study. The pilot showed self-grounding *hurts*, at −0.047 best-tIoU, n=20, provisional. That negative result, with its diagnosis (spans shrink, the two modes rarely agree), is now a main finding, not a method stage. The closest work for it is Zoom-Zero, TimeRefine and SeViLA, which zoom in or self-chain with *trained* components, and VTune, which reports that grounding is inconsistent. I found no prior DVC result showing that a small model's own grounding mode fails as a verifier for its captions. Treat that as unverified until the exact-phrase searches below are repeated.
+
+
 **Verdict.** Each part of the method has close relatives, so the novelty is not in
 any one stage. What I found no prior for is the combination: a
 length-stratified failure analysis of a small video-LLM on DVC under its real

@@ -72,3 +72,4 @@ before submission and correct any claim that the full paper does not support.
 * jung2024vtune (2411.12951): the other thread gives CVPR 2025; DBLP check needed.
 * liu2026videomind (2503.13444): arXiv comment "ICLR 2026 Camera Ready".
 * Still pending: Sketch-Ground-Refine (CVPR 2021), E2DVC (CVPR 2025), TimeExpert, Grounded-VideoLLM, Sali4Vid.
+| yang2023vidchapters | 2309.13952 | yes | DBLP check (NeurIPS 2023 D&B) |
