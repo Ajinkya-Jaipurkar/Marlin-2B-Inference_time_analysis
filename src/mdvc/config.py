@@ -2,11 +2,8 @@
 
 One codebase, several profiles (configs/local.yaml, configs/kaggle.yaml). A run
 always writes its fully resolved config next to its outputs.
-
-IMPORTANT: Marlin's remote code and qwen-vl-utils read the video env vars
-(FPS, FPS_MAX_FRAMES, VIDEO_MAX_PIXELS, ...) at *import* time. Call
-`apply_video_env(cfg)` before anything imports transformers / qwen_vl_utils.
-Changing the frame budget therefore needs a new process, not a new call.
+Video input settings (`video:`) are applied to the transformers video
+processor at model load (models/hf_video_lm.py), not through env vars.
 """
 
 from __future__ import annotations
@@ -78,36 +75,6 @@ def load_config(path: str | os.PathLike, overrides: list[str] | None = None) -> 
         if isinstance(val, str):
             set_dotted(cfg, key, os.path.expandvars(os.path.expanduser(val)))
     return cfg
-
-
-VIDEO_ENV_KEYS = {
-    "reader": "FORCE_QWENVL_VIDEO_READER",
-    "max_pixels": "VIDEO_MAX_PIXELS",
-    "fps": "FPS",
-    "max_frames": "FPS_MAX_FRAMES",
-    "min_frames": "FPS_MIN_FRAMES",
-}
-
-
-def apply_video_env(cfg: dict) -> dict[str, str]:
-    """Export video sampling settings as env vars. Overwrites existing values.
-
-    Must run before `import transformers` / `import qwen_vl_utils`.
-    """
-    import sys
-
-    loaded = [m for m in ("transformers", "qwen_vl_utils") if m in sys.modules]
-    if loaded:
-        raise RuntimeError(
-            f"{loaded} already imported; video env vars would be ignored. "
-            "Call apply_video_env() first.")
-    video = cfg.get("video", {})
-    applied = {}
-    for key, env in VIDEO_ENV_KEYS.items():
-        if video.get(key) is not None:
-            os.environ[env] = str(video[key])
-            applied[env] = os.environ[env]
-    return applied
 
 
 def dump_config(cfg: dict, path: str | os.PathLike) -> None:

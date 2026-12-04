@@ -45,8 +45,6 @@ def test_run_and_eval(dataset, monkeypatch):
     import mdvc.models
 
     monkeypatch.setattr(mdvc.models, "load_model", lambda cfg: StubModel(cfg))
-    monkeypatch.setattr("mdvc.config.apply_video_env", lambda cfg: {})
-    monkeypatch.setattr("mdvc.cli.apply_video_env", lambda cfg: {})
     from mdvc.cli import run_main
 
     run_dir = run_main(["--config", "configs/base.yaml", "--set", f"data.annotations={ann}",
@@ -67,7 +65,6 @@ def test_pilot(dataset, monkeypatch):
     import pilot_boundary
 
     monkeypatch.setattr(mdvc.models, "load_model", lambda cfg: StubModel(cfg))
-    monkeypatch.setattr(pilot_boundary, "apply_video_env", lambda cfg: {})
     pilot_boundary.main(["--config", "configs/pilot.yaml", "--set", f"data.annotations={ann}",
                          "--set", f"data.video_dir={vids}", "--set", f"run.output_root={tmp / 'runs'}",
                          "--set", "eval.bootstrap=20", "--run-dir", str(tmp / "pilot")])
@@ -79,6 +76,7 @@ def test_pilot(dataset, monkeypatch):
     # second event: caption (5,11) -> window [0,12]; local = 0+1 .. 0+4
     r1 = [r for r in rows if r["event_idx"] == 1][0]
     assert r1["window"] == [0.0, 12.0]
+    assert r0["input_full"]["frames"] == 24 and r0["input_window"]["frames"] == 20
     summary = json.loads((tmp / "pilot/pilot_summary.json").read_text())
     assert summary["all"]["find_local_vs_caption"]["n_events"] == 4
 

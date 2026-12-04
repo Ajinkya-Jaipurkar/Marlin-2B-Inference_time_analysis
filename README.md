@@ -93,16 +93,17 @@ Many videos are gone from YouTube. Always report the exact N and keep the
 uv run python scripts/run_baseline.py --config configs/local.yaml
 # B1: Qwen3.5-2B control, same prompt and sampling
 uv run python scripts/run_baseline.py --config configs/qwen_control.yaml
-# B2: frame budget (env vars are read at import, so one process per setting)
-uv run python scripts/run_baseline.py --config configs/local.yaml --set video.max_frames=64 --set run.name=b2_f64
+# B2: input budget (applies to both models; recorded in manifest.json)
+uv run python scripts/run_baseline.py --config configs/local.yaml --set video.total_pixels=12582912 --set run.name=b2_px12m
 # Pilot, reusing B0's coarse captions so only find() calls cost GPU time
 uv run python scripts/pilot_boundary.py --config configs/pilot.yaml \
     --coarse-from runs/local/baseline-<stamp>/predictions.jsonl
 ```
 
 Each run dir holds `config.resolved.yaml`, `manifest.json` (git commit, package
-versions, GPU, video ids), `predictions.jsonl` (raw text + parsed events +
-per-call time/VRAM), `metrics.json`, `per_video.<system>.jsonl`,
+versions, GPU, video ids, the video processor's defaults and the settings
+applied), `predictions.jsonl` (raw text + parsed events + per-call time/VRAM +
+the real `video_input`: grid, frames, frame size, visual tokens), `metrics.json`, `per_video.<system>.jsonl`,
 `failures.jsonl` and `annotate.csv`. Runs resume: rerun with `--run-dir` after a crash.
 
 ## Metrics
@@ -113,7 +114,7 @@ Vid2Seq's evaluator (vendored from Scenic, Apache-2.0), scored with the COCO
 * **CIDEr, METEOR**: legacy tIoU-matched protocol, averaged over tIoU {0.3, 0.5, 0.7, 0.9}, per video then mean.
 * **SODA_c**: METEOR-based, one-to-one order-preserving matching; penalises redundant and unreferenced events.
 * **Localisation P/R** at each threshold and their mean; F1 of the means.
-* 95% bootstrap CIs over videos; results also split by duration (120 s = where the 240-frame cap starts thinning frames).
+* 95% bootstrap CIs over videos; results also split by duration: 0/60/120/240/384 s (see "Video input").
 * Videos with zero parsed events score 0 and stay in the denominator.
 
 The official SODA code (fujiso/SODA) is under an NTT evaluation-only licence, so it
@@ -122,28 +123,51 @@ is not vendored. If you want to cross-check, clone it separately and compare on 
 ## Pilot decision rule (pre-registered)
 
 `pilot_summary.json` reports the paired per-event gain in best tIoU-to-GT of
-`find_local` over `caption`, with a video-clustered bootstrap CI, for videos
-<= 120 s and > 120 s. The coarse-to-fine hypothesis survives only if the CI
-excludes 0 on long videos and short videos are not hurt. `find_global`
+`find_local` over `caption`, with a video-clustered bootstrap CI, overall and per
+duration bucket. The coarse-to-fine hypothesis survives only if the CI excludes 0
+on the >= 120 s buckets and the < 60 s bucket is not hurt. Each event also logs
+the pixels per frame of the full video vs the window, since that, not frame
+rate, is what the window changes below 384 s. `find_global`
 separates "find mode is better" from "the local window is better". If neither
 holds, switch to the frame-sampling study.
 
+## Video input (what the models actually see)
+
+Both models get their frames from the transformers Qwen3-VL video processor via
+`processor.apply_chat_template`, the route Marlin's native `caption()`/`find()`
+use, with `configs/base.yaml: video` applied explicitly. Defaults equal Marlin's
+`processor_config.json`: 2 FPS, at most 768 frames, and a pixel budget of
+25,165,824 over **all** frames together.
+
+| Video length | Frames | Per-frame resolution | Visual tokens |
+|---|---|---|---|
+| up to 384 s | duration x 2 | falls as length grows (budget / frames) | roughly flat, ~10-12K |
+| over 384 s | 768 (sparser than 2 FPS) | at the floor for 768 frames | ~12K |
+
+Example, measured: a 229 s 854x480 clip gives grid [229, 10, 18] = 458 frames at
+160x288, 10,305 visual tokens. So length costs **resolution** first and frame
+rate only past 384 s. `mdvc.video.predict_grid` reproduces the processor's
+arithmetic (tested against that measurement); every call also logs the real grid.
+`scripts/inspect_marlin.py --fidelity` checks our shared path reproduces Marlin's
+native `caption()` byte for byte. The qwen-vl-utils env vars (`FPS_MAX_FRAMES`,
+`VIDEO_MAX_PIXELS`) have no effect on this path and are no longer used.
+
 ## Memory on 8 GB
 
-Weights are ~5.45 GB on disk. Defaults produce ~23.5K visual tokens. If you OOM,
-lower `video.max_pixels` (e.g. 100352) before `video.max_frames`, and record the
-setting. Always `attn_implementation: sdpa`; eager attention materialises a
-24K x 24K score matrix. Measured VRAM per call is in each predictions record
+Weights are ~5.45 GB on disk. Defaults give ~10-12K visual tokens whatever the
+length. If you OOM, lower `video.total_pixels` (e.g. 12,582,912 halves the
+tokens) and record it; it applies to both models. Always `attn_implementation:
+sdpa`. Measured VRAM per call is in each predictions record
 (`profile.peak_reserved_mb`).
 
 ## Untested (be explicit about this in any write-up)
 
-* Real model calls: `models/marlin.py` follows the model card's documented
-  `caption()`/`find()` signatures; `models/hf_video_lm.py` follows the
-  Qwen3-VL `qwen-vl-utils` pattern. Both are unverified against real weights.
+* Real model calls: the shared input path (`models/hf_video_lm.py`) is written
+  against transformers 5.26's processor API but not yet run on weights. Run
+  `inspect_marlin.py --fidelity` before any experiment.
 * Our re-parser vs Marlin's native parse: disagreements are logged per video
   (`profile.extra.parser_disagreement`).
 * Kaggle T4: fp16 for Qwen3.5 may overflow; the fast DeltaNet kernels may not
   build on sm_75. Measure seconds/video on 3 videos before spending GPU hours.
-* `video.sampled_frames` is an approximation of qwen-vl-utils' logic; use the
-  real `video_grid_thw` from `inspect_marlin.py`.
+* `predict_grid` is checked against one measured clip; the logged real grid is
+  authoritative.

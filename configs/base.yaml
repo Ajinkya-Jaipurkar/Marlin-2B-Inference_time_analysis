@@ -7,15 +7,29 @@ run:
   seed: 0
   resume: true               # skip video_ids already present in predictions.jsonl
 
-# Marlin's own defaults (model card). Exported as env vars before transformers
-# is imported, so they apply to Marlin's .caption()/.find() and to the
-# Qwen control (which also receives them per-message, see models/qwen_control.py).
+# Video input, identical for every model (Marlin and the Qwen control): passed
+# to the transformers Qwen3-VL video processor, the same route Marlin's native
+# caption()/find() take. Defaults = Marlin's processor_config.json, measured on
+# the laptop 2026-12-04 (fps 2, max_frames 768, size.longest_edge 25,165,824).
+#
+# What this means (transformers 5.26 Qwen3VLVideoProcessor):
+#   frames  = clamp(duration * fps, min_frames, max_frames)  -> 2 FPS up to 384 s,
+#             sparser only beyond 384 s
+#   pixels  = total_pixels is a budget over ALL frames (t*h*w), so per-frame
+#             resolution falls as the video gets longer, while visual tokens
+#             stay roughly flat (~10-12K). The 229 s test clip: 458 frames at
+#             160x288, grid [229,10,18], 10,305 visual tokens.
+# Every call logs the real video_grid_thw; mdvc.video.predict_grid reproduces it.
+# The old FPS / FPS_MAX_FRAMES / VIDEO_MAX_PIXELS env vars belong to
+# qwen-vl-utils, which Marlin's native path does not use; they are gone.
 video:
-  reader: torchcodec         # FORCE_QWENVL_VIDEO_READER
-  fps: 2.0                   # FPS
-  max_frames: 240            # FPS_MAX_FRAMES  -> long videos are sampled sparser, not cut
-  min_frames: 4              # FPS_MIN_FRAMES
-  max_pixels: 200704         # VIDEO_MAX_PIXELS (~448x448)
+  fps: 2.0
+  min_frames: 4
+  max_frames: 768
+  total_pixels: 25165824        # size.longest_edge
+  min_pixels: null              # size.shortest_edge; null = the processor's own value (recorded)
+  cap_pixels_per_frame: false   # Marlin's default (transformers' uncapped behaviour)
+  max_video_tokens: null        # only used when cap_pixels_per_frame is true
 
 model:
   name: marlin               # marlin | qwen_control
@@ -25,6 +39,8 @@ model:
   attn_implementation: sdpa  # never "eager": 24K-token score matrices OOM
   device: cuda
   compile: false
+  use_native: false          # true = Marlin's own caption()/find(); only valid with default video settings
+  chat_template_kwargs: {}   # extra template variables (Qwen control sets enable_thinking: false)
   use_kernels: false         # true: fetch prebuilt kernels from the HF kernels hub (needs `pip install kernels`)
   caption:
     max_new_tokens: 2048
@@ -57,7 +73,9 @@ data:
 eval:
   tiou_thresholds: [0.3, 0.5, 0.7, 0.9]
   soda: true
-  duration_buckets: [0, 60, 120, 180, 300, 100000]   # seconds; 120 = Marlin's 240-frame cap at 2 FPS
+  # seconds. Below 384 s every video gets 2 FPS and only per-frame resolution
+  # shrinks with length; above 384 s (768 frames) frames also thin out.
+  duration_buckets: [0, 60, 120, 240, 384, 100000]
   bootstrap: 1000
 
 pilot:

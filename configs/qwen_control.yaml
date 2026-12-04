@@ -9,3 +9,5 @@ run:
 model:
   name: qwen_control
   hf_id: Qwen/Qwen3.5-2B
+  # Marlin answers without a reasoning block; keep the base model comparable.
+  chat_template_kwargs: {enable_thinking: false}

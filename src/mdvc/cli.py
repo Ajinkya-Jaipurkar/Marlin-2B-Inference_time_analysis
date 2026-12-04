@@ -1,9 +1,10 @@
 """Entry points: `mdvc-run` (dense captioning baseline) and `mdvc-eval`.
 
 predictions.jsonl, one line per video:
-  {"video_id", "duration", "sampled_frames_est", "effective_fps_est",
+  {"video_id", "duration", "video_input_pred" (mdvc.video.predict_grid),
    "systems": {<system name>: [[start, end, text], ...]},
-   "caption": CaptionOutput as dict (raw text, dropped lines, profile, ...),
+   "caption": CaptionOutput as dict (raw text, dropped lines, profile incl. the
+              real video_input: grid_thw, frames, frame_h/w, visual_tokens),
    "error": str | null}
 The pilot writes the same shape with several systems per video, so one
 evaluator covers baselines and pilot variants.
@@ -16,7 +17,7 @@ import json
 import traceback
 from pathlib import Path
 
-from .config import apply_video_env, load_config
+from .config import load_config
 
 
 def _common_args(p: argparse.ArgumentParser) -> None:
@@ -51,31 +52,30 @@ def run_main(argv: list[str] | None = None) -> Path:
     args = p.parse_args(argv)
 
     cfg = load_config(args.config, args.overrides)
-    env = apply_video_env(cfg)  # before transformers is imported
 
     from .data import load_samples
     from .models import load_model
     from .runio import JsonlWriter, make_run_dir, write_manifest
-    from .video import effective_fps, sampled_frames
+    from .video import predicted_input
 
     samples = load_samples(cfg)
     run_dir = make_run_dir(cfg, args.run_dir)
-    write_manifest(run_dir, cfg, {"video_env": env, "n_samples": len(samples),
+    model = load_model(cfg)
+    write_manifest(run_dir, cfg, {"video_processor": getattr(model, "processor_defaults", None),
+                                  "video_settings": getattr(model, "video", None),
+                                  "n_samples": len(samples),
                                   "video_ids": [s.video_id for s in samples]})
     writer = JsonlWriter(run_dir / "predictions.jsonl")
     done = writer.done_ids() if cfg["run"].get("resume", True) else set()
     todo = [s for s in samples if s.video_id not in done]
     print(f"[run] {run_dir}  videos: {len(samples)} total, {len(todo)} to do")
 
-    model = load_model(cfg)
     system = cfg["model"]["name"]
-    v = cfg["video"]
     from tqdm import tqdm
 
     for s in tqdm(todo, desc=system):
         rec = {"video_id": s.video_id, "duration": s.duration,
-               "sampled_frames_est": sampled_frames(s.duration, v["fps"], v["min_frames"], v["max_frames"]),
-               "effective_fps_est": effective_fps(s.duration, v["fps"], v["min_frames"], v["max_frames"]),
+               "video_input_pred": predicted_input(s.video_path, cfg),
                "systems": {}, "caption": None, "error": None}
         try:
             out = model.caption(s.video_path)
@@ -129,7 +129,8 @@ def evaluate_run(run_dir: Path, cfg: dict) -> dict:
             cap = r.get("caption") or {}
             for k, ref in enumerate(s.references, start=1):
                 f = analyse_video(preds.get(s.video_id, []), ref, video_id=s.video_id,
-                                  duration=s.duration, effective_fps=r.get("effective_fps_est"),
+                                  duration=s.duration,
+                                  effective_fps=(r.get("video_input_pred") or {}).get("effective_fps"),
                                   caption_meta=cap if k == 1 else None, th=th, ref_set=k)
                 for x in f:
                     x.system, x.run = sysname, run_dir.name

@@ -27,39 +27,96 @@ def probe(path: str | Path) -> dict:
     }
 
 
-def sampled_frames(duration: float, fps: float, min_frames: int, max_frames: int) -> int:
-    """Frame count qwen-vl-utils' smart_nframes picks (FRAME_FACTOR=2).
+def video_settings(cfg: dict) -> dict:
+    """The one video-input spec both models get (see configs/base.yaml: video)."""
+    v = cfg["video"]
+    return {
+        "fps": float(v["fps"]),
+        "min_frames": int(v["min_frames"]),
+        "max_frames": int(v["max_frames"]),
+        "total_pixels": int(v["total_pixels"]),
+        "min_pixels": None if v.get("min_pixels") is None else int(v["min_pixels"]),
+        "cap_pixels_per_frame": bool(v.get("cap_pixels_per_frame", False)),
+        "max_video_tokens": v.get("max_video_tokens"),
+        "patch": 16, "merge": 2, "temporal_patch": 2,
+    }
 
-    Approximation of the library logic for logging/analysis only. Log the real
-    count with scripts/inspect_marlin.py before relying on it.
+
+def predict_grid(duration: float, src_fps: float, height: int, width: int, vs: dict,
+                 n_src_frames: int | None = None) -> dict:
+    """Replicates transformers' Qwen3VLVideoProcessor (5.26) sample_frames + smart_resize.
+
+    For bucketing and sanity checks only; every model call also logs the real
+    video_grid_thw. Returns frames, frame_h/w, grid (t, h, w) in patches and the
+    number of visual tokens fed to the LLM.
     """
-    n = duration * fps
-    n = min(max(n, min_frames), max_frames)
-    n = max(2, int(round(n / 2) * 2))
-    return n
+    factor = vs["patch"] * vs["merge"]
+    total = n_src_frames or int(round(duration * src_fps))
+    n = int(total / src_fps * vs["fps"]) if src_fps else total
+    n = min(max(n, vs["min_frames"]), vs["max_frames"], total)
+    min_pixels = vs["min_pixels"] if vs["min_pixels"] is not None else 128 * 32 * 32
+    max_pixels = vs["total_pixels"]
+    if vs["cap_pixels_per_frame"]:
+        cap = (vs["max_video_tokens"] or 768) * factor * factor
+        max_pixels = max(min(cap, vs["total_pixels"] // n), int(min_pixels * 1.05)) * n
+    h, w = height, width
+    if h < factor or w < factor:
+        sc = max(factor / h, factor / w)
+        h, w = int(h * sc), int(w * sc)
+    h_bar, w_bar = round(h / factor) * factor, round(w / factor) * factor
+    t_bar = math.ceil(n / vs["temporal_patch"]) * vs["temporal_patch"]
+    if t_bar * h_bar * w_bar > max_pixels:
+        beta = math.sqrt((t_bar * h * w) / max_pixels)
+        h_bar = max(factor, math.floor(h / beta / factor) * factor)
+        w_bar = max(factor, math.floor(w / beta / factor) * factor)
+    elif t_bar * h_bar * w_bar < min_pixels:
+        beta = math.sqrt(min_pixels / (t_bar * h * w))
+        h_bar = math.ceil(h * beta / factor) * factor
+        w_bar = math.ceil(w * beta / factor) * factor
+    grid = [t_bar // vs["temporal_patch"], h_bar // vs["patch"], w_bar // vs["patch"]]
+    return {"frames": n, "frame_h": h_bar, "frame_w": w_bar, "grid_thw": grid,
+            "visual_tokens": grid[0] * grid[1] * grid[2] // (vs["merge"] ** 2),
+            "effective_fps": n / duration if duration else float("nan"),
+            "seconds_per_group": vs["temporal_patch"] * duration / n if n else float("nan")}
 
 
-def effective_fps(duration: float, fps: float, min_frames: int, max_frames: int) -> float:
-    if not duration or math.isnan(duration):
-        return float("nan")
-    return sampled_frames(duration, fps, min_frames, max_frames) / duration
+def predicted_input(path: str | Path | None, cfg: dict) -> dict | None:
+    """predict_grid for a file on disk (ffprobe), or None if it can't be probed."""
+    if not path:
+        return None
+    try:
+        p = probe(path)
+        return predict_grid(p["duration"], p["fps"], int(p["height"]), int(p["width"]), video_settings(cfg))
+    except Exception:
+        return None
+
+
+def grid_summary(thw: list[int] | None, merge: int = 2, patch: int = 16) -> dict | None:
+    """Readable form of a real video_grid_thw row."""
+    if not thw:
+        return None
+    t, h, w = thw
+    return {"grid_thw": [t, h, w], "frames": 2 * t, "frame_h": h * patch, "frame_w": w * patch,
+            "visual_tokens": t * h * w // merge ** 2}
 
 
 def cut_window(src: str | Path, dst: str | Path, start: float, end: float,
-               max_side: int = 640) -> Path:
+               max_side: int | None = None) -> Path:
     """Frame-accurate re-encoded cut of [start, end] seconds, audio dropped.
 
     Re-encoding (not -c copy) is required: stream copy snaps to keyframes and
     would silently shift the window, corrupting every boundary we measure.
-    Downscaled so the longer side <= max_side (Marlin resizes to ~448x448 anyway).
+    Source resolution is kept by default: the processor spends its whole pixel
+    budget on a short clip, so downscaling here would change what the model sees.
     """
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dur = max(0.0, end - start)
-    vf = f"scale='if(gt(iw,ih),min({max_side},iw),-2)':'if(gt(iw,ih),-2,min({max_side},ih))'"
+    vf = ["-vf", f"scale='if(gt(iw,ih),min({max_side},iw),-2)':'if(gt(iw,ih),-2,min({max_side},ih))'"] \
+        if max_side else []
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src),
-         "-t", f"{dur:.3f}", "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
-         "-crf", "20", "-pix_fmt", "yuv420p", str(dst)],
+         "-t", f"{dur:.3f}", "-an", *vf, "-c:v", "libx264", "-preset", "veryfast",
+         "-crf", "18", "-pix_fmt", "yuv420p", str(dst)],
         check=True)
     return dst

@@ -11,10 +11,13 @@ Prints:
     (without them transformers silently uses slow torch ops for Gated DeltaNet)
   * prompt strings found in Marlin's remote modeling code (paste the exact
     find prompt into configs/base.yaml: model.find_prompt)
-  * frames actually sampled, video_grid_thw, visual/text token counts
+  * the video processor's defaults vs the settings we apply, the real
+    video_grid_thw (frames, frame size, visual tokens) and mdvc's prediction
   * the timestamp text the processor inserts (first/last few), to confirm
     format and that it reaches the video's end
   * with --determinism: two greedy caption() calls, byte-identical or not
+  * with --fidelity: Marlin's native caption() vs our shared input path; must
+    be identical before Marlin and Qwen numbers are comparable
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from mdvc.config import apply_video_env, load_config  # noqa: E402
+from mdvc.config import load_config  # noqa: E402
 
 
 def main():
@@ -37,9 +40,10 @@ def main():
     ap.add_argument("--set", dest="overrides", action="append", default=[])
     ap.add_argument("--video", required=True)
     ap.add_argument("--determinism", action="store_true")
+    ap.add_argument("--fidelity", action="store_true",
+                    help="compare Marlin's native caption() with the shared input path (needs default video settings)")
     args = ap.parse_args()
     cfg = load_config(args.config, args.overrides)
-    print("video env:", apply_video_env(cfg))
 
     notes = {
         "accelerate": "REQUIRED for device_map (we fall back to .to(device) without it)",
@@ -80,19 +84,25 @@ def main():
             if "PROMPT" in name.upper():
                 print(f"  {name} = {getattr(mod, name)!r}")
 
-    # Frame sampling + timestamp tokens through the generic processor path.
-    from mdvc.models.hf_video_lm import HFVideoLM
+    # Video input exactly as the shared path builds it (same for every model).
+    import json
 
-    if not hasattr(m, "processor"):
-        m.processor = transformers.AutoProcessor.from_pretrained(
-            cfg["model"]["hf_id"], trust_remote_code=True, revision=cfg["model"].get("revision"))
-    inputs = HFVideoLM._prepare(m, args.video, cfg["model"]["caption_prompt"])
+    from mdvc.video import grid_summary, predicted_input
+
+    print("\n[video processor defaults]", json.dumps(m.processor_defaults, default=str))
+    print("[video settings used]     ", json.dumps(m.video))
+    inputs = m._prepare(args.video, cfg["model"]["caption_prompt"])
     ids = inputs["input_ids"][0]
     thw = inputs.get("video_grid_thw")
-    print("\nvideo_grid_thw:", thw.tolist() if thw is not None else None,
-          "(T = temporal groups; frames = 2*T)")
+    real = grid_summary(thw.tolist()[0]) if thw is not None else None
+    pred = predicted_input(args.video, cfg)
+    print("real input:     ", real)
+    print("predicted input:", {k: pred[k] for k in ("grid_thw", "frames", "frame_h", "frame_w", "visual_tokens")}
+          if pred else None)
+    if real and pred and real["grid_thw"] != pred["grid_thw"]:
+        print("  WARNING: predict_grid disagrees with the processor; fix mdvc.video.predict_grid")
     print("input tokens:", int(ids.shape[0]))
-    text = m.processor.tokenizer.decode(ids, skip_special_tokens=False)
+    text = m.tokenizer.decode(ids, skip_special_tokens=False)
     stamps = re.findall(r"<[\d.]+ seconds>", text)
     print(f"timestamp tokens: {len(stamps)}; first {stamps[:3]} last {stamps[-3:]}")
     if not stamps:
@@ -106,6 +116,21 @@ def main():
               f"| events {len(a.events)} | dropped {a.n_dropped} | tokens {a.n_output_tokens}",
               f"| {a.profile.wall_s:.1f}s | peak reserved {a.profile.peak_reserved_mb} MB")
         print(a.raw[:2000])
+
+    if args.fidelity:
+        if not hasattr(m, "native_caption"):
+            sys.exit("--fidelity needs model.name=marlin")
+        from mdvc.models.hf_video_lm import HFVideoLM
+
+        m._check_native_matches_config()
+        shared = HFVideoLM.caption(m, args.video)
+        native = m.native_caption(args.video)
+        same = shared.raw == native.raw
+        print("\n[fidelity] shared path == native caption():", same,
+              f"| shared {shared.profile.wall_s:.1f}s, native {native.profile.wall_s:.1f}s")
+        if not same:
+            print("--- native ---\n" + native.raw[:1500] + "\n--- shared ---\n" + shared.raw[:1500])
+            print("Likely causes: prompt text, message order, chat_template_kwargs, generation args.")
 
 
 if __name__ == "__main__":
