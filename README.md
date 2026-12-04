@@ -135,7 +135,7 @@ cached baseline run, so ablations never re-caption:
 
 | Stage | What it does | Cost | Key settings (`configs/base.yaml: method`) |
 |---|---|---|---|
-| `loops` | Cuts generation loops in emission order: start time jumps back (restart), an earlier event recurs (tIoU + caption similarity), one caption walks along the timeline (stall). Truncate at the first firing, or drop only offenders. Clamps to the video length. | CPU | `mode`, `restart_delta`, `recur_tiou`, `recur_sim`, `stall_*` |
+| `loops` | Cuts generation loops in emission order: start time jumps back (restart), an earlier event recurs (tIoU + caption similarity), one caption walks along the timeline (stall), and two content-only rules that ignore timestamps: the same caption repeats more than `text_max_repeats` times (text_repeat), or a run of `block_len` captions repeats (block_repeat, cut at the start of the repeated run). Truncate at the first firing, or drop only offenders. Clamps to the video length. | CPU | `mode`, `restart_delta`, `recur_tiou`, `recur_sim`, `stall_*`, `text_sim`, `text_max_repeats`, `block_len`, `block_sim` |
 | `merge` | Temporal NMS plus caption-similarity merging of duplicates; optional adjacent merge. | CPU | `tau`, `sigma`, `max_gap`, `span` (union/mean), `caption` (longer/first) |
 | `verify` | Self-verification: re-grounds each event with the model's own `find()` on a local window (native 2 FPS, the pixel budget spent on the window). Keeps the refined span only under a rule: `valid`, `agreement` with the caption span, or `consistency` across two window sizes. Can drop events `find()` cannot ground. | 1-2 `find()` calls per event | `pad_*`, `rule`, `min_agreement`, `min_consistency`, `drop_ungrounded`, `total_pixels` |
 
@@ -154,6 +154,32 @@ Decoding baselines for comparison use the same baseline runner:
 `--set model.generation_kwargs.repetition_penalty=1.1`,
 `--set model.generation_kwargs.no_repeat_ngram_size=4`, or
 `--set model.loop_stop=true` (stop decoding when the loop detector fires).
+
+### Offline analysis (CPU + Java, no GPU)
+
+Every video these scripts touch becomes a **dev** video: report test numbers only
+on videos not used here.
+
+```bash
+# loop thresholds (content rules) and merge thresholds (tau 0.1-0.5 x sigma),
+# swept on the 20-video dev baseline; merge runs after the configured loop stage
+# and also counts candidate duplicate pairs (does merge have anything to act on?)
+uv run python scripts/sweep_posthoc.py --stage loops --config configs/local.yaml --baseline runs/local/baseline-<stamp>
+uv run python scripts/sweep_posthoc.py --stage merge --config configs/local.yaml --baseline runs/local/baseline-<stamp> \
+    [--set method.loops.<k>=<v> ...] [--embedding]
+
+# decoding-time fixes vs post-hoc cutting, one paired table (same videos, deltas vs the first)
+uv run mdvc-run --config configs/local.yaml --set data.ids_file=<dev ids> --set model.generation_kwargs.repetition_penalty=1.1
+uv run mdvc-run --config configs/local.yaml --set data.ids_file=<dev ids> --set model.generation_kwargs.no_repeat_ngram_size=4
+uv run mdvc-run --config configs/local.yaml --set data.ids_file=<dev ids> --set model.loop_stop=true
+uv run python scripts/compare_runs.py --sys greedy=runs/local/baseline-<stamp> \
+    --sys rep1.1=<run> --sys ngram4=<run> --sys loopstop=<run> --sys posthoc=runs/local/method-<stamp>:loops
+
+# why verify hurts: span shrink, window-edge answers, tIoU(find, caption),
+# per-event distance to the reference (coarse vs find), and min_agreement
+# 0 / 0.1 / 0.3 / 0.5 / never replayed on the logged answers (no new find() calls)
+uv run python scripts/diagnose_verify.py --run-dir runs/local/method-<stamp>
+```
 
 **Kaggle (full YouCook2 val, T4 x2):** `kaggle/full_val.ipynb` drives
 `kaggle/run_full_val.sh` (`smoke`, `baseline`, `method`, `control`,
