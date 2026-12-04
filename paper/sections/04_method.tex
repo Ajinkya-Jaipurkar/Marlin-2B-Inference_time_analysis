@@ -1,0 +1,18 @@
+\section{Method}
+\label{sec:method}
+% OUTLINE ONLY. Do not write prose until the pilot decides whether stage 3 stays.
+
+\outline{Overview figure (Fig.~2): raw generation $\to$ (1) loop truncation $\to$ (2) duplicate/overlap merging $\to$ (3) local-window refinement (conditional) $\to$ output. Each stage is a pure function of the model output (stages 1--2) or a bounded number of extra model calls (stage 3), so cost is reportable per stage.}
+
+\subsection{Loop detection and truncation}
+\outline{Signal: timestamps should be (weakly) monotonic in start time; a loop shows as a start time that jumps backwards and then re-emits earlier captions. Detect the first index where $\hat s_{i} < \hat s_{i-1} - \delta$ or where an (interval, caption) pair recurs; truncate there. Optional early stop during decoding (a stopping criterion on the parsed stream) to save the wasted tokens -- report tokens and seconds saved. Contrast with repetition penalty~\cite{keskar2019ctrl} and n-gram blocking, which are run as baselines.}
+\tbd{Decide: truncate only, or truncate + re-generate the tail on the remaining interval?}
+
+\subsection{Duplicate and overlap merging}
+\outline{Greedy NMS-style merge over predictions sorted by start: merge $i,j$ if \tiou{} $\ge\tau_d$ and caption similarity $\ge\sigma$ (token Jaccard first; sentence-embedding variant as ablation). Merged span = union or score-weighted mean (ablate). Caption = longer or first (ablate). Justify via \sodac{}'s one-to-one matching, which penalises duplicates~\cite{fujita2020soda}.}
+\tbd{Guard against over-merging true repeated actions (e.g. ``stir'' twice in a recipe): report split/merge rates before and after.}
+
+\subsection{Local-window boundary refinement (conditional on the pilot)}
+\outline{For each surviving event, cut window $W_i=[\hat s_i - p,\, \hat e_i + p]$ with $p=\max(5\,\mathrm{s}, 0.5(\hat e_i-\hat s_i))$, min 8\,s; call the model's \texttt{find} mode with $\hat c_i$; map the answer back to global time. Because $B$ is fixed, $P(|W_i|)\gg P(T)$ for long $T$. Accept the refined span only if it is valid and inside $W_i$; otherwise keep the coarse one. Control: \texttt{find} on the full video (same text) separates ``find mode is better'' from ``the local window is better''.}
+\evidence{Boundary pilot (\texttt{scripts/pilot\_boundary.py}): pre-registered rule -- keep this stage only if the paired gain in best-\tiou{} has a CI excluding 0 on $\ge$120\,s videos and the $<$60\,s bucket is not hurt.}
+\tbd{Pilot result pending.}

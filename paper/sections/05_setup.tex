@@ -1,0 +1,12 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+\outline{\textbf{Model.} \marlin{}~\cite{marlin2b} at a pinned revision, bf16, SDPA attention, greedy decoding, \texttt{max\_new\_tokens}=2048, native processor settings (fps \procFps{}, max \procMaxFrames{} frames, fixed total-pixel budget). Control: base Qwen3.5-2B with the identical prompt and video tensor.}
+
+\outline{\textbf{Data.} YouCook2 val~\cite{zhou2018youcook2} (report exact N available; flag as \emph{possibly in Marlin's training data}). Held-out: ViTT test~\cite{huang2020vitt} if a verifiable copy is obtainable (official links currently AccessDenied); otherwise \tbd{choose a substitute that Marlin's card does not list}. ActivityNet Captions only as a secondary, contaminated set, if at all.}
+
+\outline{\textbf{Metrics.} \sodac{}~\cite{fujita2020soda}; CIDEr~\cite{vedantam2015cider} and METEOR~\cite{banerjee2005meteor} averaged over \tiou{} $\{0.3,0.5,0.7,0.9\}$; localisation P/R/F1. Evaluator: Vid2Seq's Scenic implementation~\cite{yang2023vid2seq}, vendored unchanged. 95\% video-level bootstrap CIs; paired bootstrap for method-vs-baseline differences. Duration buckets 0/60/120/240/384/$\infty$\,s.}
+
+\outline{\textbf{Baselines.} B0 raw \marlin{}; B1 Qwen3.5-2B control; B2 halved pixel budget; decoding baselines: repetition penalty~\cite{keskar2019ctrl}, n-gram blocking, nucleus sampling~\cite{holtzman2020curious}; published numbers for trained DVC models~\cite{wang2021pdvc,yang2023vid2seq} as context only (different training data; not a like-for-like comparison).}
+
+\outline{\textbf{Hardware and cost.} RTX 5060 Laptop 8\,GB (peak \pilotPeakVRAM{}\,GB on the pilot); report GPU-seconds per video per stage.}

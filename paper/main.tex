@@ -1,0 +1,79 @@
+% main.tex -- arXiv preprint, CVPR-style two-column layout.
+%
+% Layout: this compiles with plain article + a CVPR-like geometry so it builds
+% anywhere. To switch to the official CVPR author kit, download cvpr.sty from
+% the CVPR author-kit repository into this folder, then comment out the
+% "fallback layout" block and uncomment the \usepackage[pagenumbers]{cvpr} line.
+%
+% Status: SKELETON. Abstract, Method and Results are outlines only.
+% Every number in the text comes from numbers.tex (measured, with source run
+% dir) or is a \todo. Never type a result directly into a section file.
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% ---- official kit (preferred once cvpr.sty is present)
+% \usepackage[pagenumbers]{cvpr}
+
+% ---- fallback layout (approximates CVPR margins)
+\usepackage[letterpaper,top=1in,bottom=1in,left=0.75in,right=0.75in,columnsep=0.3125in]{geometry}
+\usepackage{times}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[textsize=scriptsize,color=orange!30]{todonotes}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=blue]{hyperref}
+\usepackage[capitalize]{cleveref}
+
+\setlist{nosep,leftmargin=*}
+
+% ---- project macros
+\newcommand{\etal}{et~al.\@}
+\newcommand{\marlin}{Marlin-2B}
+\newcommand{\method}{\textsc{MethodName}}   % TODO name the pipeline
+\newcommand{\sodac}{SODA\textsubscript{c}}
+\newcommand{\tiou}{tIoU}
+% \outline{...}: an argument the section must make. Remove when prose replaces it.
+\newcommand{\outline}[1]{\noindent{\color{gray}\small[\textbf{Outline}] #1}\par}
+% \evidence{...}: which experiment backs the claim (see PLAN.md).
+\newcommand{\evidence}[1]{\noindent{\color{teal}\small[\textbf{Backed by}] #1}\par}
+\newcommand{\tbd}[1]{\todo[inline]{#1}}
+
+\input{numbers}   % measured numbers only, each with its source run
+
+\title{\todo[inline]{Working title}Where Small Video-LLMs Break on Dense Video Captioning,\\and Training-Free Fixes at Inference Time}
+
+\author{Ajinkya Jaipurkar\\
+{\small\todo[inline]{affiliation, email}}}
+
+\begin{document}
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_problem}
+\input{sections/04_method}
+\input{sections/05_setup}
+\input{sections/06_results}
+\input{sections/07_ablations}
+\input{sections/08_limitations}
+\input{sections/09_conclusion}
+
+{\small
+\bibliographystyle{plainnat}  % swap for ieeenat_fullname with the CVPR kit
+\bibliography{references}
+}
+
+\clearpage
+\appendix
+\input{sections/10_appendix}
+
+\end{document}

@@ -1,0 +1,9 @@
+\section{Problem Formulation}
+\label{sec:problem}
+
+\outline{Define a video $V$ of duration $T$; reference events $\mathcal{G}=\{(s_j,e_j,c_j)\}$; model output text $y$ parsed into $\hat{\mathcal{E}}=\{(\hat s_i,\hat e_i,\hat c_i)\}$. Define the input budget explicitly: frames $F(T)=\min(\lceil 2T\rceil, \procMaxFrames)$ and per-frame pixels $P(T)=B/F(T)$ for the fixed total budget $B$ (Marlin's processor). This makes ``length costs resolution first, frame rate only past 384\,s'' a formula, not an anecdote.}
+
+\outline{Failure taxonomy (operational definitions, computed automatically by \texttt{mdvc.failures}): \emph{loop} (token cap reached and timestamp sequence non-monotonic), \emph{duplicate} (two predictions with \tiou{} $\ge\tau_d$ and caption similarity $\ge\sigma$), \emph{merge} (one prediction covers $\ge2$ references), \emph{split} (one reference covered by $\ge2$ predictions), \emph{mislocalised} (best-\tiou{} $<0.5$ but caption matches), \emph{hallucinated/unmatched} (no reference above \tiou{} 0.1), \emph{order} (Kendall $\tau$ of matched events).}
+\tbd{State thresholds $\tau_d,\sigma$ and validate the taxonomy against a small hand-labelled sample (annotate.csv); report agreement.}
+
+\outline{Research questions: RQ1 How do DVC quality and each failure rate vary with $T$ at fixed $B$? RQ2 Which failures, removed post hoc, recover the most \sodac{}? RQ3 Does re-localising in a local window (higher $P$) improve boundaries over caption-mode and global find-mode?}

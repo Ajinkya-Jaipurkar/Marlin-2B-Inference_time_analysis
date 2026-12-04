@@ -1,0 +1,457 @@
+% references.bib
+% Every entry below was checked on 2026-12-04 against its arXiv abstract page
+% (title, full author list, v1 date) or, for non-arXiv papers, against the
+% publisher page named in the comment. See CITATIONS.md for the log and for
+% which venue fields still need a DBLP check (DBLP was unreachable from the
+% drafting environment). Do NOT add an entry without repeating that check.
+
+% ---------------------------------------------------------------- DVC: tasks, datasets, metrics
+@inproceedings{krishna2017dense,
+  title     = {Dense-Captioning Events in Videos},
+  author    = {Krishna, Ranjay and Hata, Kenji and Ren, Frederic and Fei-Fei, Li and Niebles, Juan Carlos},
+  booktitle = {Proceedings of the IEEE International Conference on Computer Vision (ICCV)},
+  year      = {2017},
+  note      = {arXiv:1705.00754}
+}
+
+@inproceedings{zhou2018youcook2,
+  title     = {Towards Automatic Learning of Procedures from Web Instructional Videos},
+  author    = {Zhou, Luowei and Xu, Chenliang and Corso, Jason J.},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2018},
+  note      = {arXiv:1703.09788}
+}
+
+@inproceedings{huang2020vitt,
+  title     = {Multimodal Pretraining for Dense Video Captioning},
+  author    = {Huang, Gabriel and Pang, Bo and Zhu, Zhenhai and Rivera, Clara and Soricut, Radu},
+  booktitle = {Proceedings of the 1st Conference of the Asia-Pacific Chapter of the Association for Computational Linguistics and the 10th International Joint Conference on Natural Language Processing (AACL-IJCNLP)},
+  year      = {2020},
+  note      = {arXiv:2011.11760}
+}
+
+@inproceedings{fujita2020soda,
+  title     = {{SODA}: Story Oriented Dense Video Captioning Evaluation Framework},
+  author    = {Fujita, Soichiro and Hirao, Tsutomu and Kamigaito, Hidetaka and Okumura, Manabu and Nagata, Masaaki},
+  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
+  year      = {2020},
+  doi       = {10.1007/978-3-030-58539-6_31}
+}
+
+@inproceedings{vedantam2015cider,
+  title     = {{CIDEr}: Consensus-based Image Description Evaluation},
+  author    = {Vedantam, Ramakrishna and Zitnick, C. Lawrence and Parikh, Devi},
+  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2015},
+  note      = {arXiv:1411.5726}
+}
+
+@inproceedings{banerjee2005meteor,
+  title     = {{METEOR}: An Automatic Metric for {MT} Evaluation with Improved Correlation with Human Judgments},
+  author    = {Banerjee, Satanjeev and Lavie, Alon},
+  booktitle = {Proceedings of the ACL Workshop on Intrinsic and Extrinsic Evaluation Measures for Machine Translation and/or Summarization},
+  pages     = {65--72},
+  year      = {2005},
+  address   = {Ann Arbor, Michigan},
+  publisher = {Association for Computational Linguistics}
+}
+
+% ---------------------------------------------------------------- DVC: methods
+@inproceedings{zhou2018masked,
+  title     = {End-to-End Dense Video Captioning with Masked Transformer},
+  author    = {Zhou, Luowei and Zhou, Yingbo and Corso, Jason J. and Socher, Richard and Xiong, Caiming},
+  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2018},
+  note      = {arXiv:1804.00819}
+}
+
+@inproceedings{wang2021pdvc,
+  title     = {End-to-End Dense Video Captioning with Parallel Decoding},
+  author    = {Wang, Teng and Zhang, Ruimao and Lu, Zhichao and Zheng, Feng and Cheng, Ran and Luo, Ping},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2021},
+  note      = {arXiv:2108.07781}
+}
+
+@inproceedings{yang2023vid2seq,
+  title     = {{Vid2Seq}: Large-Scale Pretraining of a Visual Language Model for Dense Video Captioning},
+  author    = {Yang, Antoine and Nagrani, Arsha and Seo, Paul Hongsuck and Miech, Antoine and Pont-Tuset, Jordi and Laptev, Ivan and Sivic, Josef and Schmid, Cordelia},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2023},
+  note      = {arXiv:2302.14115}
+}
+
+@inproceedings{zhou2024streaming,
+  title     = {Streaming Dense Video Captioning},
+  author    = {Zhou, Xingyi and Arnab, Anurag and Buch, Shyamal and Yan, Shen and Myers, Austin and Xiong, Xuehan and Nagrani, Arsha and Schmid, Cordelia},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024},
+  note      = {arXiv:2404.01297}
+}
+
+@misc{jo2023zerota,
+  title         = {Zero-Shot Dense Video Captioning by Jointly Optimizing Text and Moment},
+  author        = {Jo, Yongrae and Lee, Seongyun and Lee, Aiden SJ and Lee, Hyunji and Oh, Hanseok and Seo, Minjoon},
+  year          = {2023},
+  eprint        = {2307.02682},
+  howpublished  = {arXiv:2307.02682},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@inproceedings{lee2025vidchain,
+  title     = {{VidChain}: Chain-of-Tasks with Metric-based Direct Preference Optimization for Dense Video Captioning},
+  author    = {Lee, Ji Soo and Kim, Jongha and Na, Jeehye and Park, Jinyoung and Kim, Hyunwoo J.},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2025},
+  note      = {arXiv:2501.06761}
+}
+
+@inproceedings{cheng2026taprompting,
+  title     = {{TA-Prompting}: Enhancing Video Large Language Models for Dense Video Captioning via Temporal Anchors},
+  author    = {Cheng, Wei-Yuan and Chang, Kai-Po and Huang, Chi-Pin and Yang, Fu-En and Wang, Yu-Chiang Frank},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  year      = {2026},
+  note      = {arXiv:2601.02908}
+}
+
+@misc{zeng2026padcaptioner,
+  title         = {Parallelized Autoregressive Decoding for Omni-Modal Dense Video Captioning},
+  author        = {Zeng, Wenzheng and Jiao, Siyi and Gao, Chen and Ng, Hwee Tou and Shou, Mike Zheng},
+  year          = {2026},
+  eprint        = {2607.02963},
+  howpublished  = {arXiv:2607.02963},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@inproceedings{wu2025videonarrator,
+  title     = {Toward Scalable Video Narration: A Training-free Approach Using Multimodal Large Language Models},
+  author    = {Wu, Tz-Ying and Trigui, Tahani and Sridhar, Sharath Nittur and Bodas, Anand and Tripathi, Subarna},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision Workshops (ICCVW)},
+  year      = {2025},
+  note      = {arXiv:2507.17050}
+}
+
+@article{feng2026freedvc,
+  title   = {Training-free Dense Video Captioning with Large-scale Pretrained Models},
+  author  = {Feng, Yue and Yan, Ziyi and Jia, Yizhen and Chen, Ethan Q. and Qin, Jie},
+  journal = {Machine Intelligence Research},
+  volume  = {23},
+  number  = {5},
+  pages   = {1012--1027},
+  year    = {2026},
+  doi     = {10.1007/s11633-025-1585-x}
+}
+
+@misc{ge2026densestep2m,
+  title         = {{DenseStep2M}: A Scalable, Training-Free Pipeline for Dense Instructional Video Annotation},
+  author        = {Ge, Mingji and Li, Zeqian and Chen, Qirui and Xie, Weidi},
+  year          = {2026},
+  eprint        = {2604.26565},
+  howpublished  = {arXiv:2604.26565},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+% ---------------------------------------------------------------- Video LLMs and benchmarks
+@misc{bai2025qwen25vl,
+  title         = {{Qwen2.5-VL} Technical Report},
+  author        = {Bai, Shuai and Chen, Keqin and Liu, Xuejing and Wang, Jialin and Ge, Wenbin and others},
+  year          = {2025},
+  eprint        = {2502.13923},
+  howpublished  = {arXiv:2502.13923},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{bai2025qwen3vl,
+  title         = {{Qwen3-VL} Technical Report},
+  author        = {Bai, Shuai and Cai, Yuxuan and Chen, Ruizhe and Chen, Keqin and Chen, Xionghui and others},
+  year          = {2025},
+  eprint        = {2511.21631},
+  howpublished  = {arXiv:2511.21631},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{marlin2b,
+  title        = {{Marlin-2B}},
+  author       = {{NemoStation}},
+  howpublished = {Hugging Face model card, \url{https://huggingface.co/NemoStation/Marlin-2B}},
+  note         = {Fine-tune of Qwen3.5-2B, Apache-2.0. No accompanying paper as of 2026-12-04; accessed 2026-12-04. Pin the revision hash used.}
+}
+
+@inproceedings{ren2024timechat,
+  title     = {{TimeChat}: A Time-sensitive Multimodal Large Language Model for Long Video Understanding},
+  author    = {Ren, Shuhuai and Yao, Linli and Li, Shicheng and Sun, Xu and Hou, Lu},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024},
+  note      = {arXiv:2312.02051}
+}
+
+@inproceedings{huang2024vtimellm,
+  title     = {{VTimeLLM}: Empower {LLM} to Grasp Video Moments},
+  author    = {Huang, Bin and Wang, Xin and Chen, Hong and Song, Zihan and Zhu, Wenwu},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024},
+  note      = {arXiv:2311.18445}
+}
+
+@inproceedings{huang2024lita,
+  title     = {{LITA}: Language Instructed Temporal-Localization Assistant},
+  author    = {Huang, De-An and Liao, Shijia and Radhakrishnan, Subhashree and Yin, Hongxu and Molchanov, Pavlo and Yu, Zhiding and Kautz, Jan},
+  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
+  year      = {2024},
+  note      = {arXiv:2403.19046}
+}
+
+@inproceedings{guo2025trace,
+  title     = {{TRACE}: Temporal Grounding Video {LLM} via Causal Event Modeling},
+  author    = {Guo, Yongxin and Liu, Jingyu and Li, Mingda and Liu, Qingbin and Chen, Xi and Tang, Xiaoying},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  note      = {arXiv:2410.05643}
+}
+
+@inproceedings{liu2024etbench,
+  title     = {{E.T. Bench}: Towards Open-Ended Event-Level Video-Language Understanding},
+  author    = {Liu, Ye and Ma, Zongyang and Qi, Zhongang and Wu, Yang and Shan, Ying and Chen, Chang Wen},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS) Datasets and Benchmarks Track},
+  year      = {2024},
+  note      = {arXiv:2409.18111}
+}
+
+@misc{wang2024tarsier,
+  title         = {Tarsier: Recipes for Training and Evaluating Large Video Description Models},
+  author        = {Wang, Jiawei and Yuan, Liping and Zhang, Yuchen and Sun, Haomiao},
+  year          = {2024},
+  eprint        = {2407.00634},
+  howpublished  = {arXiv:2407.00634},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{xu2024carebench,
+  title         = {{CaReBench}: A Fine-Grained Benchmark for Video Captioning and Retrieval},
+  author        = {Xu, Yifan and Li, Xinhao and Yang, Yichun and Meng, Desen and Huang, Rui and Wang, Limin},
+  year          = {2024},
+  eprint        = {2501.00513},
+  howpublished  = {arXiv:2501.00513},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{zhang2025timelens,
+  title         = {{TimeLens}: Rethinking Video Temporal Grounding with Multimodal {LLMs}},
+  author        = {Zhang, Jun and Wang, Teng and Ge, Yuying and Ge, Yixiao and Li, Xinhao and Shan, Ying and Wang, Limin},
+  year          = {2025},
+  eprint        = {2512.14698},
+  howpublished  = {arXiv:2512.14698},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{chai2024auroracap,
+  title         = {{AuroraCap}: Efficient, Performant Video Detailed Captioning and a New Benchmark},
+  author        = {Chai, Wenhao and Song, Enxin and Du, Yilun and Meng, Chenlin and Madhavan, Vashisht and Bar-Tal, Omer and Hwang, Jenq-Neng and Xie, Saining and Manning, Christopher D.},
+  year          = {2024},
+  eprint        = {2410.03051},
+  howpublished  = {arXiv:2410.03051},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@inproceedings{song2024moviechat,
+  title     = {{MovieChat}: From Dense Token to Sparse Memory for Long Video Understanding},
+  author    = {Song, Enxin and Chai, Wenhao and Wang, Guanhong and Zhang, Yucheng and Zhou, Haoyang and Wu, Feiyang and Chi, Haozhe and Guo, Xun and Ye, Tian and Zhang, Yanting and Lu, Yan and Hwang, Jenq-Neng and Wang, Gaoang},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024},
+  note      = {arXiv:2307.16449}
+}
+
+% ---------------------------------------------------------------- Temporal grounding
+@inproceedings{gao2017tall,
+  title     = {{TALL}: Temporal Activity Localization via Language Query},
+  author    = {Gao, Jiyang and Sun, Chen and Yang, Zhenheng and Nevatia, Ram},
+  booktitle = {Proceedings of the IEEE International Conference on Computer Vision (ICCV)},
+  year      = {2017},
+  note      = {arXiv:1705.02101}
+}
+
+@inproceedings{lei2021qvhighlights,
+  title     = {{QVHighlights}: Detecting Moments and Highlights in Videos via Natural Language Queries},
+  author    = {Lei, Jie and Berg, Tamara L. and Bansal, Mohit},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2021},
+  note      = {arXiv:2107.09609}
+}
+
+@inproceedings{lin2023univtg,
+  title     = {{UniVTG}: Towards Unified Video-Language Temporal Grounding},
+  author    = {Lin, Kevin Qinghong and Zhang, Pengchuan and Chen, Joya and Pramanick, Shraman and Gao, Difei and Wang, Alex Jinpeng and Yan, Rui and Shou, Mike Zheng},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2023},
+  note      = {arXiv:2307.16715}
+}
+
+@inproceedings{zheng2024tfvtg,
+  title     = {Training-free Video Temporal Grounding using Large-scale Pre-trained Models},
+  author    = {Zheng, Minghang and Cai, Xinhao and Chen, Qingchao and Peng, Yuxin and Liu, Yang},
+  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
+  year      = {2024},
+  note      = {arXiv:2408.16219}
+}
+
+@inproceedings{wu2025numpro,
+  title     = {Number it: Temporal Grounding Videos like Flipping Manga},
+  author    = {Wu, Yongliang and Hu, Xinting and Sun, Yuyang and Zhou, Yizhou and Zhu, Wenbo and Rao, Fengyun and Schiele, Bernt and Yang, Xu},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2025},
+  note      = {arXiv:2411.10332}
+}
+
+@misc{wang2024timerefine,
+  title         = {{TimeRefine}: Temporal Grounding with Time Refining Video {LLM}},
+  author        = {Wang, Xizi and Cheng, Feng and Wang, Ziyang and Wang, Huiyu and Islam, Md Mohaiminul and Torresani, Lorenzo and Bansal, Mohit and Bertasius, Gedas and Crandall, David},
+  year          = {2024},
+  eprint        = {2412.09601},
+  howpublished  = {arXiv:2412.09601},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@inproceedings{pang2026measuretwice,
+  title     = {Measure Twice, Cut Once: A Semantic-Oriented Approach to Video Temporal Localization with Video {LLMs}},
+  author    = {Pang, Zongshang and Otani, Mayu and Nakashima, Yuta},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026},
+  note      = {arXiv:2503.09027}
+}
+
+% ---------------------------------------------------------------- Repetition and degeneration
+@inproceedings{holtzman2020curious,
+  title     = {The Curious Case of Neural Text Degeneration},
+  author    = {Holtzman, Ari and Buys, Jan and Du, Li and Forbes, Maxwell and Choi, Yejin},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2020},
+  note      = {arXiv:1904.09751}
+}
+
+@inproceedings{welleck2020unlikelihood,
+  title     = {Neural Text Generation with Unlikelihood Training},
+  author    = {Welleck, Sean and Kulikov, Ilia and Roller, Stephen and Dinan, Emily and Cho, Kyunghyun and Weston, Jason},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2020},
+  note      = {arXiv:1908.04319}
+}
+
+@inproceedings{xu2022breakloop,
+  title     = {Learning to Break the Loop: Analyzing and Mitigating Repetitions for Neural Text Generation},
+  author    = {Xu, Jin and Liu, Xiaojiang and Yan, Jianhao and Cai, Deng and Li, Huayang and Li, Jian},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2022},
+  note      = {arXiv:2206.02369}
+}
+
+@misc{keskar2019ctrl,
+  title         = {{CTRL}: A Conditional Transformer Language Model for Controllable Generation},
+  author        = {Keskar, Nitish Shirish and McCann, Bryan and Varshney, Lav R. and Xiong, Caiming and Socher, Richard},
+  year          = {2019},
+  eprint        = {1909.05858},
+  howpublished  = {arXiv:1909.05858},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL}
+}
+
+@inproceedings{su2022contrastive,
+  title     = {A Contrastive Framework for Neural Text Generation},
+  author    = {Su, Yixuan and Lan, Tian and Wang, Yan and Yogatama, Dani and Kong, Lingpeng and Collier, Nigel},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2022},
+  note      = {arXiv:2202.06417}
+}
+
+@misc{cao2026videostf,
+  title         = {{VideoSTF}: Stress-Testing Output Repetition in Video Large Language Models},
+  author        = {Cao, Yuxin and Song, Wei and Xu, Shangzhi and Xue, Jingling and Dong, Jin Song},
+  year          = {2026},
+  eprint        = {2602.10639},
+  howpublished  = {arXiv:2602.10639},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+% ---------------------------------------------------------------- Coarse-to-fine and test-time refinement
+@inproceedings{madaan2023selfrefine,
+  title     = {Self-Refine: Iterative Refinement with Self-Feedback},
+  author    = {Madaan, Aman and Tandon, Niket and Gupta, Prakhar and Hallinan, Skyler and Gao, Luyu and Wiegreffe, Sarah and Alon, Uri and Dziri, Nouha and Prabhumoye, Shrimai and Yang, Yiming and Gupta, Shashank and Majumder, Bodhisattwa Prasad and Hermann, Katherine and Welleck, Sean and Yazdanbakhsh, Amir and Clark, Peter},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2023},
+  note      = {arXiv:2303.17651}
+}
+
+@inproceedings{yu2023sevila,
+  title     = {Self-Chained Image-Language Model for Video Localization and Question Answering},
+  author    = {Yu, Shoubin and Cho, Jaemin and Yadav, Prateek and Bansal, Mohit},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2023},
+  note      = {arXiv:2305.06988}
+}
+
+@inproceedings{islam2024videorecap,
+  title     = {Video {ReCap}: Recursive Captioning of Hour-Long Videos},
+  author    = {Islam, Md Mohaiminul and Ho, Ngan and Yang, Xitong and Nagarajan, Tushar and Torresani, Lorenzo and Bertasius, Gedas},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024},
+  note      = {arXiv:2402.13250}
+}
+
+@misc{shen2025zoomzero,
+  title         = {{Zoom-Zero}: Reinforced Coarse-to-Fine Video Understanding via Temporal Zoom-in},
+  author        = {Shen, Xiaoqian and Chen, Min-Hung and Wang, Yu-Chiang Frank and Elhoseiny, Mohamed and Hachiuma, Ryo},
+  year          = {2025},
+  eprint        = {2512.14273},
+  howpublished  = {arXiv:2512.14273},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+% ---------------------------------------------------------------- Added after cross-check with the prior-work thread (2026-12-04)
+@misc{wang2024mmduet,
+  title         = {{VideoLLM} Knows When to Speak: Enhancing Time-Sensitive Video Comprehension with Video-Text Duet Interaction Format},
+  author        = {Wang, Yueqian and Meng, Xiaojun and Wang, Yuxuan and Liang, Jianxin and Wei, Jiansheng and Zhang, Huishuai and Zhao, Dongyan},
+  year          = {2024},
+  eprint        = {2411.17991},
+  howpublished  = {arXiv:2411.17991},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{baek2026rosdvc,
+  title         = {Stay in your Lane: Role Specific Queries with Overlap Suppression Loss for Dense Video Captioning},
+  author        = {Baek, Seung Hyup and Lee, Jimin and Lee, Hyeongkeun and Cho, Jae Won},
+  year          = {2026},
+  eprint        = {2603.11439},
+  howpublished  = {arXiv:2603.11439},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@misc{jung2024vtune,
+  title         = {On the Consistency of Video Large Language Models in Temporal Comprehension},
+  author        = {Jung, Minjoon and Xiao, Junbin and Zhang, Byoung-Tak and Yao, Angela},
+  year          = {2024},
+  eprint        = {2411.12951},
+  howpublished  = {arXiv:2411.12951},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@inproceedings{liu2026videomind,
+  title     = {{VideoMind}: A Chain-of-{LoRA} Agent for Temporal-Grounded Video Reasoning},
+  author    = {Liu, Ye and Lin, Kevin Qinghong and Chen, Chang Wen and Shou, Mike Zheng},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026},
+  note      = {arXiv:2503.13444}
+}

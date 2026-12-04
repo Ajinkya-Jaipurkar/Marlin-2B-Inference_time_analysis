@@ -1,0 +1,22 @@
+\section{Results}
+\label{sec:results}
+% OUTLINE ONLY. No numbers until they are in numbers.tex from a real run.
+
+\subsection{Failure analysis versus video length (RQ1)}
+\outline{Fig.~3: \sodac{}, precision, recall vs.\ duration bucket, with per-frame resolution $P(T)$ on a secondary axis. Fig.~4: stacked failure-rate bars per bucket. Claim to test: loop and duplicate rates rise with $T$; boundary error rises as $P(T)$ falls.}
+\tbd{results}
+
+\subsection{Main results (RQ2)}
+\outline{Tab.~2: B0, B1, decoding baselines, +truncation, +merging, +refinement, on YouCook2 and the held-out set; \sodac{}/CIDEr/METEOR/F1 with CIs; paired $\Delta$ vs.\ B0. Expected shape (hypothesis, not result): truncation and merging raise precision and \sodac{} mostly on long videos and leave short ones unchanged.}
+\tbd{results}
+
+\subsection{Boundary refinement (RQ3)}
+\outline{Tab.~3: best-\tiou{} for caption-mode vs.\ global find vs.\ local find, per bucket, paired CI. Report the fraction of events where refinement was rejected (invalid/out-of-window).}
+\tbd{results}
+
+\subsection{Cost}
+\outline{Tab.~4: seconds and peak VRAM per video per stage; tokens saved by early loop stopping.}
+\tbd{results}
+
+\subsection{Qualitative examples}
+\outline{Fig.~5: two timelines (one long, one short): reference, raw, cleaned. Include one failure of the method.}
