@@ -48,15 +48,11 @@ model:
   find:
     max_new_tokens: 64
   # Prompts used by the Qwen3.5-2B control only (Marlin uses its built-in ones).
-  # caption_prompt matches Marlin's canonical prompt as reported from
-  # modeling_marlin.py. find_prompt is only PARTLY known (middle elided in our
-  # notes). Run scripts/inspect_marlin.py and paste the exact strings here.
-  caption_prompt: >-
-    Provide a spatial description of this clip followed by time-ranged events.
-    For each event, give the time range as <start - end> and a short description.
-  find_prompt: >-
-    Identify the timestamps during which "{event}" takes place.
-    Output the answer in the format "From <start> to <end>."
+  # Copied verbatim from modeling_marlin.py (CAPTION_PROMPT,
+  # GROUNDING_PROMPT_TEMPLATE), checked with scripts/inspect_marlin.py on
+  # 2026-12-04. Note the "\n" between the two caption sentences.
+  caption_prompt: "Provide a spatial description of this clip followed by time-ranged events.\nFor each event, give the time range as <start - end> and a short description."
+  find_prompt: 'Identify the timestamps during which "{event}" takes place. Output the time range as "From <start> to <end>." (numbers in seconds).'
 
 data:
   dataset: youcook2          # youcook2 | vitt

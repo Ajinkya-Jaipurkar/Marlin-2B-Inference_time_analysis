@@ -115,7 +115,20 @@ def main():
         print("\n[determinism] identical:", a.raw == b.raw,
               f"| events {len(a.events)} | dropped {a.n_dropped} | tokens {a.n_output_tokens}",
               f"| {a.profile.wall_s:.1f}s | peak reserved {a.profile.peak_reserved_mb} MB")
-        print(a.raw[:2000])
+        print("hit_token_limit:", a.hit_token_limit,
+              "| last event:", (a.events[-1] if a.events else None))
+        if a.profile.extra:
+            print("profile extra:", a.profile.extra)
+        print(a.raw)
+        if a.dropped_lines:
+            print("[dropped lines]", a.dropped_lines)
+        if a.events:
+            ev = a.events[len(a.events) // 2]
+            desc = ev.text
+            f = m.find(args.video, desc)
+            print(f"\n[find] query: {desc!r}\n  caption span: {ev}\n  raw: {f.raw!r}"
+                  f"\n  span: {f.span} format_ok: {f.format_ok}"
+                  f" | {f.profile.wall_s:.1f}s | peak reserved {f.profile.peak_reserved_mb} MB")
 
     if args.fidelity:
         if not hasattr(m, "native_caption"):
