@@ -30,3 +30,27 @@ def test_kaggle_profiles():
     assert q["model"]["name"] == "qwen_control" and q["model"]["dtype"] == "float16"
     assert q["model"]["nan_guard"] is True and q["model"]["chat_template_kwargs"] == {"enable_thinking": False}
     assert q["method"]["verify"]["rule"] == "agreement"
+
+
+def test_relative_data_paths_resolve_against_repo_root(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # not the repo
+    cfg = load_config(REPO_ROOT / "configs/local.yaml")
+    assert cfg["data"]["annotations"] == str(REPO_ROOT / "data/youcook2/youcookii_annotations_trainval.json")
+    cfg = load_config(REPO_ROOT / "configs/local.yaml", ["data.video_dir=/abs/videos"])
+    assert cfg["data"]["video_dir"] == "/abs/videos"
+
+
+def test_run_method_inherits_baseline_data(tmp_path):
+    import sys
+
+    import yaml
+
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import run_method
+
+    (tmp_path / "config.resolved.yaml").write_text(yaml.safe_dump(
+        {"data": {"annotations": "/b/ann.json", "video_dir": "/b/videos", "limit": 20}}))
+    cfg = load_config(REPO_ROOT / "configs/local.yaml", ["data.video_dir=/mine"])
+    run_method.inherit_data_from_baseline(cfg, tmp_path, ["data.video_dir=/mine"])
+    assert cfg["data"]["annotations"] == "/b/ann.json" and cfg["data"]["video_dir"] == "/mine"
+    assert cfg["data"]["limit"] == 20

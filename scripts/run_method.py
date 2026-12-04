@@ -24,6 +24,9 @@ Extra GPU seconds per video and combination are logged under "cost_s":
   uv run python scripts/run_method.py --config configs/qwen_control.yaml \
       --baseline runs/local/qwen_control-<stamp> --ablate "loops+merge+verify"
 
+Data paths (annotations, video_dir, ...) are taken from the baseline run's
+config.resolved.yaml, so the method is scored on exactly the baseline's
+videos; any --set data.X=... on this command line wins.
 Tune thresholds with --set method.merge.tau=... on a DEV split only.
 """
 
@@ -39,6 +42,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from mdvc.cli import (JAVA_HELP, call_with_nan_fallback, java_available, parse_shard,  # noqa: E402
                       predictions_path, read_predictions, shard_samples)
 from mdvc.config import load_config  # noqa: E402
+
+
+def inherit_data_from_baseline(cfg: dict, baseline: Path, overrides: list[str]) -> None:
+    """Score against the same data the baseline used: take its resolved `data:`
+    section, except keys the user overrides on this command line."""
+    import yaml
+
+    run_dir = baseline if baseline.is_dir() else baseline.parent
+    resolved = run_dir / "config.resolved.yaml"
+    if not resolved.exists():
+        return
+    base_data = (yaml.safe_load(resolved.read_text()) or {}).get("data") or {}
+    explicit = {o.split("=", 1)[0].strip()[len("data."):] for o in overrides if o.startswith("data.")}
+    for k, v in base_data.items():
+        if k not in explicit:
+            cfg["data"][k] = v
 
 
 def main(argv=None) -> Path:
@@ -60,6 +79,7 @@ def main(argv=None) -> Path:
 
     cfg = load_config(args.config, args.overrides)
     cfg["run"]["name"] = cfg["run"].get("name", "method") + "_method"
+    inherit_data_from_baseline(cfg, Path(args.baseline), args.overrides)
 
     from mdvc.cli import evaluate_run
     from mdvc.data import load_samples

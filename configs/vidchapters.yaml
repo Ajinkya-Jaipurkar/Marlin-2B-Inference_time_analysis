@@ -8,8 +8,8 @@ run:
 
 data:
   dataset: vidchapters
-  annotations: ~/data/vidchapters/chapters_test.json
-  ids_file: ~/data/vidchapters/ids_test_b0-120-300-600-900_n50_s0.txt
-  video_dir: ~/data/vidchapters/videos
-  durations_file: ~/data/vidchapters/durations.json   # from the downscaled files
+  annotations: data/vidchapters/chapters_test.json
+  ids_file: data/vidchapters/ids_test_b0-120-300-600-900_n50_s0.txt
+  video_dir: data/vidchapters/videos
+  durations_file: data/vidchapters/durations.json   # from the downscaled files
   limit: null
