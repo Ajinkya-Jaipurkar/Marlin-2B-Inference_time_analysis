@@ -5,7 +5,11 @@ For each video:
   1. coarse  = caption(full video)            (or reuse a baseline run: --coarse-from)
   2. for each coarse event (s, e, text):
        window  = [s - pad, e + pad], pad = max(pad_abs, pad_rel * (e - s)), >= min_window
-       local   = find(window clip, text) + window start      # full 2 FPS inside the window
+       local   = find(window clip, text) + window start
+         The processor's pixel budget is spread over far fewer frames in a
+         window, so each frame is seen at much higher resolution (and at 2 FPS
+         even for videos > 384 s). Both are logged per event (input_full,
+         input_window) so the gain can be attributed.
        global  = find(full video, text)                      # control: same text, no window
   3. systems written to predictions.jsonl (same captions, different boundaries):
        caption            coarse boundaries
@@ -13,11 +17,12 @@ For each video:
        find_local         local find span  (fallback: coarse span if find fails)
   4. evaluate_run() scores every system (SODA_c, CIDEr, METEOR, P/R, failures),
      and pilot_summary.json reports the paired per-event tIoU-to-GT gain with
-     bootstrap CIs, split by video duration.
+     bootstrap CIs, overall and per eval.duration_buckets bucket.
 
 Decision rule (pre-register it): the hypothesis survives if find_local improves
-mean best-tIoU-to-GT over caption with a CI excluding 0 on videos > 120 s, and
-does not hurt videos <= 120 s. If not, fall back to the frame-sampling study.
+mean best-tIoU-to-GT over caption with a CI excluding 0 on the longer buckets
+(>= 120 s, where per-frame resolution has dropped most), and does not hurt the
+< 60 s bucket. If not, fall back to the frame-sampling study.
 
 Example:
   python scripts/pilot_boundary.py --config configs/pilot.yaml --set data.limit=30
@@ -39,7 +44,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from mdvc.config import apply_video_env, load_config  # noqa: E402
+from mdvc.config import load_config  # noqa: E402
 
 
 def window_for(s: float, e: float, dur: float, pc: dict) -> tuple[float, float]:
@@ -61,7 +66,6 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     cfg = load_config(args.config, args.overrides)
-    env = apply_video_env(cfg)
 
     from mdvc.cli import evaluate_run
     from mdvc.data import load_samples
@@ -69,12 +73,15 @@ def main(argv=None):
     from mdvc.models import load_model
     from mdvc.runio import JsonlWriter, make_run_dir, read_jsonl, write_manifest
     from mdvc.types import Event
-    from mdvc.video import cut_window, effective_fps, sampled_frames
+    from mdvc.video import cut_window, predicted_input
 
-    pc, v = cfg["pilot"], cfg["video"]
+    pc = cfg["pilot"]
     samples = load_samples(cfg)
     run_dir = make_run_dir(cfg, args.run_dir)
-    write_manifest(run_dir, cfg, {"video_env": env, "n_samples": len(samples),
+    model = load_model(cfg)
+    write_manifest(run_dir, cfg, {"video_processor": getattr(model, "processor_defaults", None),
+                                  "video_settings": getattr(model, "video", None),
+                                  "n_samples": len(samples),
                                   "coarse_from": args.coarse_from,
                                   "video_ids": [s.video_id for s in samples]})
     clip_dir = Path(pc.get("clip_dir") or run_dir / "clips")
@@ -88,13 +95,11 @@ def main(argv=None):
             if r.get("caption"):
                 coarse_cache[r["video_id"]] = r
 
-    model = load_model(cfg)
     from tqdm import tqdm
 
     for s in tqdm([s for s in samples if s.video_id not in done], desc="pilot"):
         rec = {"video_id": s.video_id, "duration": s.duration,
-               "sampled_frames_est": sampled_frames(s.duration, v["fps"], v["min_frames"], v["max_frames"]),
-               "effective_fps_est": effective_fps(s.duration, v["fps"], v["min_frames"], v["max_frames"]),
+               "video_input_pred": predicted_input(s.video_path, cfg),
                "systems": {}, "caption": None, "error": None, "cost_s": {}}
         try:
             if s.video_id in coarse_cache:
@@ -113,6 +118,7 @@ def main(argv=None):
                 t0 = time.perf_counter()
                 cut_window(s.video_path, clip, ws, we)
                 t_cut += time.perf_counter() - t0
+                input_window = predicted_input(clip, cfg)
                 loc = model.find(str(clip), ev.text)
                 t_local += loc.profile.wall_s
                 loc_abs = None
@@ -137,6 +143,7 @@ def main(argv=None):
                 ev_w.write({
                     "video_id": s.video_id, "duration": s.duration, "event_idx": i, "text": ev.text,
                     "caption_span": cap_span, "window": [ws, we],
+                    "input_full": rec["video_input_pred"], "input_window": input_window,
                     "local_span": loc_abs, "local_ok": loc.format_ok, "local_raw": loc.raw,
                     "global_span": glob.span if glob else None,
                     "global_ok": glob.format_ok if glob else None,
@@ -176,7 +183,7 @@ def summarise(run_dir: Path, cfg: dict) -> dict:
 
     rows = read_jsonl(run_dir / "pilot_events.jsonl")
     rng = np.random.default_rng(cfg["run"].get("seed", 0))
-    cap = cfg["video"]["max_frames"] / cfg["video"]["fps"]  # seconds before sampling thins (120)
+    edges = cfg["eval"]["duration_buckets"]
 
     def paired(sub, a, b):
         """Video-clustered bootstrap of mean(best_tiou[a] - best_tiou[b])."""
@@ -195,15 +202,22 @@ def summarise(run_dir: Path, cfg: dict) -> dict:
                 "ci95": [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))],
                 "frac_improved": float((diffs > 0).mean()), "frac_worse": float((diffs < 0).mean())}
 
-    out = {"cap_seconds": cap}
-    for name, sub in [("all", rows),
-                      (f"<= {cap:g}s", [r for r in rows if r["duration"] <= cap]),
-                      (f"> {cap:g}s", [r for r in rows if r["duration"] > cap])]:
+    def mean_of(sub, key):
+        vals = [r[key]["frame_h"] * r[key]["frame_w"] for r in sub if r.get(key)]
+        return float(np.mean(vals)) if vals else None
+
+    groups = [("all", rows)] + [
+        (f"[{lo:g},{hi:g})s", [r for r in rows if lo <= r["duration"] < hi])
+        for lo, hi in zip(edges[:-1], edges[1:])]
+    out = {"duration_buckets": edges}
+    for name, sub in groups:
         out[name] = {
             "find_local_vs_caption": paired(sub, "find_local", "caption"),
             "find_global_vs_caption": paired(sub, "find_global", "caption"),
             "find_local_vs_global": paired(sub, "find_local", "find_global"),
             "local_parse_rate": float(np.mean([bool(r["local_ok"]) for r in sub])) if sub else None,
+            "mean_pixels_per_frame": {"full_video": mean_of(sub, "input_full"),
+                                      "window": mean_of(sub, "input_window")},
             "mean_best_tiou": {k: float(np.mean([r["best_gt_tiou"][k] for r in sub])) if sub else None
                                for k in ("caption", "find_local", "find_global")},
         }

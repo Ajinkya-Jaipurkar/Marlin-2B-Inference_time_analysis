@@ -1,6 +1,6 @@
 # Local: Ubuntu, RTX 5060 Laptop (8 GB, Blackwell sm_120, native bf16).
-# Start with Marlin defaults. If 8 GB OOMs, lower max_pixels before max_frames
-# (see README "Memory") and record which one you used.
+# Start with Marlin's defaults. If 8 GB OOMs, lower video.total_pixels
+# (see README "Memory") and record it; it applies to both models.
 extends: base.yaml
 
 run:

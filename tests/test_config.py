@@ -1,9 +1,4 @@
-import os
-import sys
-
-import pytest
-
-from mdvc.config import REPO_ROOT, apply_video_env, load_config
+from mdvc.config import REPO_ROOT, load_config
 
 
 def test_profiles_resolve():
@@ -17,9 +12,14 @@ def test_profiles_resolve():
     assert k["model"]["dtype"] == "float16"
 
 
-def test_video_env(monkeypatch):
-    if "transformers" in sys.modules:
-        pytest.skip("transformers already imported in this process")
-    cfg = load_config(REPO_ROOT / "configs/base.yaml", ["video.max_frames=32"])
-    env = apply_video_env(cfg)
-    assert os.environ["FPS_MAX_FRAMES"] == "32" and env["VIDEO_MAX_PIXELS"] == "200704"
+def test_predict_grid_matches_measured_marlin_input():
+    """229 s 854x480 @23.976 clip, measured on the laptop with Marlin's native
+    processor: video_grid_thw [229, 10, 18] (458 frames at 160x288)."""
+    from mdvc.video import predict_grid, video_settings
+
+    vs = video_settings(load_config(REPO_ROOT / "configs/base.yaml"))
+    g = predict_grid(229.062167, 23.976023976023978, 480, 854, vs)
+    assert g["grid_thw"] == [229, 10, 18] and g["frames"] == 458
+    assert (g["frame_h"], g["frame_w"]) == (160, 288)
+    # frames stop growing at 768 (384 s); a 10-min video is sampled sparser
+    assert predict_grid(600, 30, 480, 854, vs)["frames"] == 768

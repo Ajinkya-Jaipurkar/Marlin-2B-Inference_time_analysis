@@ -1,5 +1,4 @@
-"""Model backends. Import lazily: transformers must not load before the video
-env vars are set (see mdvc.config.apply_video_env)."""
+"""Model backends (imported lazily so CPU-only tools don't load transformers)."""
 
 
 def load_model(cfg: dict):

@@ -1,21 +1,23 @@
-"""Generic Qwen-VL-style video LM: chat template -> qwen-vl-utils -> generate.
+"""Generic Qwen-VL-style video LM: processor.apply_chat_template -> generate.
 
 Used for the Qwen3.5-2B control, and for Marlin when model.use_native=false
 (handy to check the generic path reproduces Marlin's native outputs).
 
+Video input goes through processor.apply_chat_template, the same route Marlin's
+native caption()/find() take, with the frame/pixel settings from configs
+`video:` applied explicitly. Both models therefore see identical frames, and
+every call logs the real video_grid_thw.
+
 UNTESTED against real weights from the scaffold environment (no GPU there).
-The qwen-vl-utils call follows the Qwen3-VL README pattern for >=0.0.14
-(return_video_metadata, image_patch_size=16); if your version differs, fix
-_prepare() and keep everything else.
+scripts/inspect_marlin.py --fidelity checks this path reproduces native output.
 """
 
 from __future__ import annotations
 
-import inspect
-
 from ..parsing import parse_caption, parse_find, strip_thinking
 from ..profiling import profiled
 from ..types import CaptionOutput, FindOutput
+from ..video import grid_summary
 
 
 def resolve_dtype(name: str):
@@ -68,41 +70,51 @@ class HFVideoLM:
         if m.get("compile"):
             self.model = self.model.compile() if hasattr(self.model, "compile") else self.model
         self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
+        self.configure_video_processor()
 
     # ------------------------------------------------------------------ helpers
-    def _video_entry(self, video_path: str) -> dict:
-        v = self.cfg["video"]
-        return {"type": "video", "video": str(video_path), "fps": v["fps"],
-                "max_frames": v["max_frames"], "min_frames": v["min_frames"],
-                "max_pixels": v["max_pixels"]}
+    def configure_video_processor(self) -> dict:
+        """Apply configs `video:` to this processor and return what it now uses.
+
+        min/max_frames are read from the processor's attributes inside
+        sample_frames, so they are set as attributes. fps, size and
+        cap_pixels_per_frame go in as call-time kwargs (see _video_kwargs).
+        """
+        from ..video import video_settings
+
+        self.video = video_settings(self.cfg)
+        vp = self.processor.video_processor
+        self.processor_defaults = {
+            "class": type(vp).__name__, "fps": getattr(vp, "fps", None),
+            "min_frames": getattr(vp, "min_frames", None), "max_frames": getattr(vp, "max_frames", None),
+            "size": dict(vp.size) if getattr(vp, "size", None) is not None else None,
+            "cap_pixels_per_frame": getattr(vp, "cap_pixels_per_frame", None),
+            "patch_size": getattr(vp, "patch_size", None), "merge_size": getattr(vp, "merge_size", None),
+        }
+        if self.video["min_pixels"] is None:
+            self.video["min_pixels"] = int((self.processor_defaults["size"] or {}).get("shortest_edge", 131072))
+        vp.min_frames = self.video["min_frames"]
+        vp.max_frames = self.video["max_frames"]
+        return {"processor_defaults": self.processor_defaults, "video_settings": self.video}
+
+    def _video_kwargs(self) -> dict:
+        v = self.video
+        return {"fps": v["fps"], "do_sample_frames": True,
+                "size": {"longest_edge": v["total_pixels"], "shortest_edge": v["min_pixels"]},
+                "cap_pixels_per_frame": v["cap_pixels_per_frame"]}
 
     def _prepare(self, video_path: str, prompt: str):
-        from qwen_vl_utils import process_vision_info
-
-        messages = [{"role": "user", "content": [self._video_entry(video_path),
+        """Same path Marlin's native caption()/find() use: apply_chat_template with
+        the video loaded and sampled by transformers (no qwen-vl-utils)."""
+        if not hasattr(self, "video"):
+            self.configure_video_processor()
+        messages = [{"role": "user", "content": [{"type": "video", "video": str(video_path)},
                                                  {"type": "text", "text": prompt}]}]
-        text = self.processor.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True,
-            enable_thinking=False)  # ignored by templates without the switch
-        sig = inspect.signature(process_vision_info).parameters
-        kw = {}
-        if "return_video_kwargs" in sig:
-            kw["return_video_kwargs"] = True
-        if "return_video_metadata" in sig:
-            kw["return_video_metadata"] = True
-        if "image_patch_size" in sig:
-            kw["image_patch_size"] = 16
-        out = process_vision_info(messages, **kw)
-        images, videos = out[0], out[1]
-        video_kwargs = out[2] if len(out) > 2 else {}
-        proc_kw = dict(text=[text], images=images, return_tensors="pt", **(video_kwargs or {}))
-        if videos and isinstance(videos[0], tuple):
-            vids, metas = zip(*videos)
-            proc_kw.update(videos=list(vids), video_metadata=list(metas), do_resize=False)
-        else:
-            proc_kw.update(videos=videos)
-        inputs = self.processor(**proc_kw).to(self.model.device)
-        return inputs
+        inputs = self.processor.apply_chat_template(
+            messages, tokenize=True, add_generation_prompt=True, return_dict=True,
+            return_tensors="pt", processor_kwargs={"videos_kwargs": self._video_kwargs()},
+            **(self.cfg["model"].get("chat_template_kwargs") or {}))
+        return inputs.to(self.model.device)
 
     def generate(self, video_path: str, prompt: str, max_new_tokens: int,
                  do_sample: bool = False):
@@ -118,7 +130,7 @@ class HFVideoLM:
             gen = out[0, n_in:]
             raw = self.tokenizer.decode(gen, skip_special_tokens=True)
         prof.extra.update(n_input_tokens=n_in, n_output_tokens=int(gen.shape[0]),
-                          video_grid_thw=thw.tolist() if thw is not None else None)
+                          video_input=grid_summary(thw.tolist()[0] if thw is not None else None))
         return raw, int(gen.shape[0]), prof
 
     # ---------------------------------------------------------------- interface
