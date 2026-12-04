@@ -171,3 +171,26 @@ def test_run_method_end_to_end(dataset, monkeypatch):
     assert r["cost_s"]["loops+verify"]["standalone"] > 0
     m = json.loads((out / "metrics.json").read_text())
     assert {"raw", "loops", "loops+merge", "loops+verify"} <= set(m["systems"])
+
+    # offline analysis scripts on the same runs (CPU + Java only)
+    import compare_runs
+    import diagnose_verify
+    import sweep_posthoc
+
+    monkeypatch.setattr(sweep_posthoc, "GRIDS", {  # small grids keep the Java scorer calls few
+        "loops": {"text_max_repeats": [0, 2], "block_len": [0], "text_sim": [0.9]},
+        "merge": {"tau": [0.1, 0.5], "sigma": [0.3], "similarity": ["jaccard"]}})
+    rep = sweep_posthoc.main(["--stage", "loops", "--config", "configs/base.yaml", *common,
+                              "--baseline", str(base)])
+    assert rep["n_videos"] >= 1 and rep["best"]["SODA_c"] >= 0 and (base / "sweep_loops.json").exists()
+    rep = sweep_posthoc.main(["--stage", "merge", "--config", "configs/base.yaml", *common,
+                              "--baseline", str(base)])
+    assert len(rep["all"]) == 2 and "tiou>=0.1" in rep["candidate_pairs"]
+    rep = compare_runs.main(["--sys", f"greedy={base}", "--sys", f"posthoc={out}:loops",
+                             "--bootstrap", "50"])
+    assert [r["label"] for r in rep["table"]] == ["greedy", "posthoc"]
+    assert "SODA_c" in rep["table"][1]["delta_vs_ref"] and rep["table"][1]["events"] == 2
+    rep = diagnose_verify.main(["--run-dir", str(out)])
+    v = rep["combos"]["loops+verify"]
+    assert v["overall"]["reasons"] and set(v["replay"]) == {"0.0", "0.1", "0.3", "0.5", "1.01"}
+    assert v["overall"]["shrink"]["n"] >= 1

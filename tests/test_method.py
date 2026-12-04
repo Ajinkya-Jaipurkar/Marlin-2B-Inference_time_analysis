@@ -44,6 +44,32 @@ def test_clamp_and_clean_input_untouched():
     assert out == ev and not log["fired"]
 
 
+def test_text_repeat_ignores_timestamps():
+    # forward-moving timestamps, same caption over and over (the -goI2-eJO1w pattern)
+    ev = [E(0, 5, "slice the onion"), E(5, 10, "add oil")] + \
+         [E(10 + 20 * k, 15 + 20 * k, "add the chopped garlic") for k in range(4)]
+    st = LoopSettings(stall_min_run=99)  # isolate the content rule from stall
+    out, log = detect_and_truncate(ev, st)
+    assert log["fired"][0]["rule"] == "text_repeat" and log["cut_index"] == 4
+    assert [e.text for e in out][-2:] == ["add the chopped garlic"] * 2
+    out, log = detect_and_truncate(ev, LoopSettings(stall_min_run=99, text_max_repeats=0, block_len=0))
+    assert out == ev and not log["fired"]
+
+
+def test_block_repeat_cuts_whole_cycle_and_spares_single_repeats():
+    cyc = ["add oil to pan", "add onions", "stir the onions"]
+    ev = [E(10 * k, 10 * k + 5, cyc[k % 3]) for k in range(12)]
+    out, log = detect_and_truncate(ev, LoopSettings())
+    assert [e.text for e in out] == cyc
+    assert log["fired"][0]["rule"] == "block_repeat" and log["cut_index"] == 3
+    out, log = detect_and_truncate(ev, LoopSettings(mode="drop"))  # approximate: drops per event
+    assert [e.text for e in out][:3] == cyc and len(out) <= 4
+    # a genuinely repeated single action is not a loop
+    ev = [E(0, 5, "stir"), E(5, 10, "add salt"), E(10, 15, "stir"), E(15, 20, "serve")]
+    out, log = detect_and_truncate(ev, LoopSettings())
+    assert out == ev and not log["fired"]
+
+
 # ------------------------------------------------------------------ merge
 def test_merge_duplicates_but_not_repeated_actions():
     ev = [E(0, 10, "stir the soup"), E(1, 10, "stirring the soup slowly"),
