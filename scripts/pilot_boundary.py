@@ -64,6 +64,10 @@ def main(argv=None):
     ap.add_argument("--coarse-from", default=None,
                     help="predictions.jsonl of a Marlin baseline run to reuse coarse captions")
     args = ap.parse_args(argv)
+    from mdvc.cli import JAVA_HELP, java_available
+
+    if not java_available():
+        raise SystemExit(JAVA_HELP)
 
     cfg = load_config(args.config, args.overrides)
 

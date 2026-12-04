@@ -45,11 +45,35 @@ def _empty_cache():
         pass
 
 
+JAVA_HELP = (
+    "Java was not found on PATH. Scoring needs it: METEOR and the PTB tokenizer in "
+    "pycocoevalcap run as Java programs, and SODA_c is METEOR-based.\n"
+    "  Ubuntu:  sudo apt install default-jre-headless\n"
+    "  Kaggle:  apt-get install -y default-jre-headless\n"
+    "Then score an existing run with:  uv run python scripts/evaluate.py --run-dir <run dir>")
+
+
+def java_available() -> bool:
+    import shutil
+    import subprocess
+
+    if shutil.which("java") is None:
+        return False
+    try:
+        subprocess.run(["java", "-version"], capture_output=True, check=True, timeout=30)
+        return True
+    except Exception:
+        return False
+
+
 def run_main(argv: list[str] | None = None) -> Path:
     p = argparse.ArgumentParser(description="Run dense captioning over a dataset.")
     _common_args(p)
     p.add_argument("--no-eval", action="store_true")
     args = p.parse_args(argv)
+    if not args.no_eval and not java_available():
+        # Fail before spending GPU time, not after inference.
+        raise SystemExit(JAVA_HELP + "\nOr run inference now and score later: add --no-eval.")
 
     cfg = load_config(args.config, args.overrides)
 
@@ -168,6 +192,8 @@ def eval_main(argv: list[str] | None = None) -> dict:
     p.add_argument("--run-dir", required=True)
     p.add_argument("--set", dest="overrides", action="append", default=[])
     args = p.parse_args(argv)
+    if not java_available():
+        raise SystemExit(JAVA_HELP)
     run_dir = Path(args.run_dir)
     cfg = load_config(run_dir / "config.resolved.yaml", args.overrides)
     return evaluate_run(run_dir, cfg)
