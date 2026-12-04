@@ -14,12 +14,12 @@ event boundaries than its `caption` mode.
 ## Layout
 
 ```
-configs/            base.yaml + profiles: local, kaggle, qwen_control, pilot, vitt, kaggle_vitt
+configs/            base.yaml + profiles: local, kaggle, qwen_control, pilot, vitt, vidchapters, kaggle_vidchapters
 src/mdvc/
   config.py         YAML `extends:` + `--set a.b=c` overrides; exports video env vars
   models/marlin.py  Marlin .caption()/.find() wrapper: time, VRAM, re-parse, dropped lines
   models/hf_video_lm.py  generic chat-template + generate path (Qwen3.5-2B control)
-  data/             youcook2.py, vitt.py (multi-reference, split rule, tag standardisation), base.py
+  data/             youcook2.py, vidchapters.py, vitt.py (multi-reference), base.py
   metrics/dvc_eval.py   vendored Vid2Seq/Scenic evaluator (Apache-2.0), unchanged logic
   metrics/api.py    per-video SODA_c / CIDEr / METEOR / P-R@tIoU + bootstrap CIs, duration buckets
   failures.py       automatic failure taxonomy + CSV for human labels
@@ -29,7 +29,7 @@ scripts/
   evaluate.py       re-score a run dir
   pilot_boundary.py caption-mode vs find-mode (global and local window) boundaries
   inspect_marlin.py env + model checks: kernels, prompts, frames, timestamp tokens, determinism
-  download_videos.py, resolve_yt8m_ids.py, fetch_vitt_hf.py (ViTT HF mirror audit + subset fetch)
+  download_videos.py, resolve_yt8m_ids.py, fetch_vidchapters_hf.py (VidChapters test audit + subset fetch)
 kaggle/setup.sh     Kaggle bootstrap
 tests/              CPU tests (pytest)
 ```
@@ -73,24 +73,22 @@ Copy the exact `find` prompt it prints into `configs/base.yaml: model.find_promp
 | Dataset | Annotations | Split used | Notes |
 |---|---|---|---|
 | YouCook2 | `youcookii_annotations_trainval.json` from the YouCook2 site | validation (457) | **Possibly contaminated**: Marlin lists YouCook2 as a training source, split unknown |
-| ViTT | `ViTT-annotations.json` from the HF mirror (`scripts/fetch_vitt_hf.py`) | dev U test (`split: multi`, frozen sample via `ids_file`) | Primary held-out set: not in Marlin's declared data. Official links are dead and official split ids are unavailable; see [docs/eval_datasets.md](docs/eval_datasets.md) for the audit and caveats (tag-style references) |
+| VidChapters-7M | `chapters_test.json` from the Chapter-Llama HF release (`scripts/fetch_vidchapters_hf.py`) | test, duration-stratified <=15 min (frozen via `ids_file`) | **Primary held-out set**: not in Marlin's declared data; references are uploader chapters (speech-driven, coarse), see [docs/eval_datasets.md](docs/eval_datasets.md) |
+| ViTT | `ViTT-annotations.json` | dev U test (`split: multi`) | Not currently obtainable (official file AccessDenied, HF mirror deleted 2026-12-04); loader kept |
 
 ```bash
 python scripts/download_videos.py --youcook2 ~/data/youcook2/youcookii_annotations_trainval.json \
     --split validation --video-dir ~/data/youcook2/videos --limit 50
 ```
 
-ViTT (YouTube blocks datacenter IPs, so on Kaggle/Colab use the HF mirror; range
-requests pull only the needed zip members, downscaled to <=360p without audio):
+VidChapters-7M test (videos come from the Chapter-Llama HF release, so no YouTube
+download is needed; YouTube blocks most datacenter IPs):
 
 ```bash
-uv sync --extra vitt        # or: pip install remotezip huggingface_hub
-python scripts/fetch_vitt_hf.py audit --root ~/data/vitt                 # compare with the paper first
-python scripts/fetch_vitt_hf.py fetch --root ~/data/vitt --split multi --n 300 --seed 0
-uv run python scripts/run_baseline.py --config configs/vitt.yaml         # or configs/kaggle_vitt.yaml
-# from a residential connection, YouTube also works (ids file from `fetch`):
-python scripts/resolve_yt8m_ids.py --ids ~/data/vitt/ids_multi_n300_s0.txt --out ~/data/vitt/yt.json
-python scripts/download_videos.py --map ~/data/vitt/yt.json --video-dir ~/data/vitt/videos
+uv sync --extra data        # or: pip install huggingface_hub
+python scripts/fetch_vidchapters_hf.py audit --root ~/data/vidchapters   # counts + video availability
+python scripts/fetch_vidchapters_hf.py fetch --root ~/data/vidchapters   # 4 duration buckets x 50, <=360p, <=4 FPS
+uv run python scripts/run_baseline.py --config configs/vidchapters.yaml  # or configs/kaggle_vidchapters.yaml
 ```
 
 Many videos are gone from YouTube. Always report the exact N and keep the

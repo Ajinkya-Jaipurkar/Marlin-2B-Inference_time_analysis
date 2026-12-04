@@ -4,6 +4,8 @@ from mdvc.config import REPO_ROOT, load_config
 from mdvc.data import load_samples
 from mdvc.data.vitt import tags_to_events
 
+from .conftest import make_video, needs_ffmpeg
+
 
 def test_vitt_tags_to_segments():
     ev = tags_to_events([{"timestamp": 16000, "tag": "Displaying"}, {"timestamp": 260, "tag": "Opening"},
@@ -81,3 +83,44 @@ def test_vitt_ids_file_overrides_split(tmp_path):
     s = load_samples(cfg, require_video=False)
     assert [x.video_id for x in s] == ["solo"]
     assert s[0].references[0][0].text == "outro"
+
+
+def test_vidchapters_loader(tmp_path):
+    from mdvc.data.vidchapters import chapter_time, chapters_to_events
+
+    assert chapter_time("137") == 137.0 and chapter_time("01:02:03") == 3723.0
+    ev = chapters_to_events({"137": "Day  78", "0": "Day 77", "400": ""}, duration=437.6)
+    assert [(e.start, e.end, e.text) for e in ev] == [(0.0, 137.0, "Day 77"), (137.0, 400.0, "Day 78")]
+
+    db = {"vidA": {"duration": 300, "title": "t", "chapters": {"0": "Intro", "120": "Main"}},
+          "vidB": {"duration": 50, "title": "t"},                       # no chapters -> dropped
+          "vidC": {"duration": 90, "chapters": {"0": "Only"}}}
+    p = tmp_path / "chapters_test.json"
+    p.write_text(json.dumps(db))
+    durs = tmp_path / "d.json"
+    durs.write_text(json.dumps({"vidA": 299.5}))                       # measured file wins
+    cfg = load_config(REPO_ROOT / "configs/base.yaml",
+                      ["data.dataset=vidchapters", f"data.annotations={p}", f"data.durations_file={durs}"])
+    s = load_samples(cfg, require_video=False)
+    assert [x.video_id for x in s] == ["vidA", "vidC"]
+    assert s[0].duration == 299.5 and s[0].references[0][-1].end == 299.5
+    assert s[1].references == [[s[1].references[0][0]]] and s[1].references[0][0].end == 90.0
+
+
+def test_vidchapters_configs_load():
+    for name in ("vidchapters.yaml", "kaggle_vidchapters.yaml", "vitt.yaml"):
+        cfg = load_config(REPO_ROOT / "configs" / name)
+        assert cfg["data"]["dataset"] in ("vidchapters", "vitt")
+
+
+@needs_ffmpeg
+def test_downscale_keeps_orientation(tmp_path):
+    from mdvc.video import downscale, probe
+
+    for size, want in (("640x480", (480, 360)), ("480x854", (360, 640))):
+        src = make_video(tmp_path / f"{size}.mp4", seconds=3, size=size, fps=10)
+        dst = tmp_path / f"{size}_small.mp4"
+        downscale(src, dst, short_side=360, fps=4)
+        info = probe(dst)
+        assert (info["width"], info["height"]) == want
+        assert abs(info["fps"] - 4) < 0.5

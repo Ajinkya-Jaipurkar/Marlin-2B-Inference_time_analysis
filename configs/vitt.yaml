@@ -1,9 +1,6 @@
-# ViTT, held-out candidate: not in Marlin-2B's listed training sources (model card,
-# checked 2026-12-04). ViTT *train* is in TimeIT (TimeChat) and other open
-# instruction sets, and Qwen3.5's video data is undisclosed, so call it
-# "not in Marlin's declared data", not "unseen".
-# Official dev/test id files are not downloadable; split=multi = dev U test
-# (videos with 2-3 annotation sets). Freeze the sample with ids_file.
+# ViTT. NOT CURRENTLY OBTAINABLE: official annotations are AccessDenied and the HF
+# mirror was deleted (2026-12-04). Kept for when the official file is obtained.
+# Not in Marlin-2B's declared data, but ViTT train is in TimeIT (TimeChat).
 extends: local.yaml
 
 run:
@@ -13,8 +10,8 @@ data:
   dataset: vitt
   annotations: ~/data/vitt/ViTT-annotations.json
   split: multi                    # multi | train | inter_annotator | all (ignored if ids_file)
-  ids_file: ~/data/vitt/ids_multi_n300_s0.txt   # from scripts/fetch_vitt_hf.py fetch
+  ids_file: null
   video_dir: ~/data/vitt/videos
-  durations_file: ~/data/vitt/durations.json
+  durations_file: null
   standardize_tags: true          # paper Table 6 (intro/outro/result); report which you used
   limit: null

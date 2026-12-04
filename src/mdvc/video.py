@@ -120,3 +120,22 @@ def cut_window(src: str | Path, dst: str | Path, start: float, end: float,
          "-crf", "18", "-pix_fmt", "yuv420p", str(dst)],
         check=True)
     return dst
+
+
+def downscale(src: str | Path, dst: str | Path, short_side: int = 360, fps: float | None = 4.0,
+              crf: int = 28) -> None:
+    """Re-encode for storage: short side <= `short_side` (even), optional fps cap, no audio.
+
+    Marlin samples at most 2 FPS, so a 4 FPS copy keeps every frame it can use.
+    The fps filter only drops frames; sources below `fps` are left as they are.
+    """
+    s = short_side
+    filters = [f"scale='if(lt(iw,ih),trunc(min({s},iw)/2)*2,-2)'"
+               f":'if(lt(iw,ih),-2,trunc(min({s},ih)/2)*2)'"]
+    if fps:
+        src_fps = probe(src)["fps"]
+        if src_fps and src_fps > fps:
+            filters.append(f"fps={fps}")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", ",".join(filters), "-an",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+                    "-movflags", "+faststart", str(dst)], check=True)

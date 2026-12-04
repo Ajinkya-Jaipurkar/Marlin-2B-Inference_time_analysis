@@ -15,19 +15,22 @@ Splits (`data.split`):
   * `multi` (no ids file): videos with 2-3 non-empty sets, i.e. dev U test.
     The README's rule is "train = videos with one set; videos with 2 or 3 sets
     randomly split into dev and test; videos with >3 sets excluded". The random
-    dev/test assignment is only in the official id files, which are not
-    downloadable as of 2026-12-04 (GCS AccessDenied). For a training-free method
-    dev U test is held out as a whole; report it as "ViTT dev+test" and publish
-    the frozen id list.
+    dev/test assignment is only in the official id files (not downloadable as
+    of 2026-12-04). For a training-free method dev U test is held out as a whole.
   * `train` (1 set), `inter_annotator` (>3 sets), `all`.
 
 Tag normalisation follows the paper: lower-case, and with
 `data.standardize_tags: true` map the paraphrases of the top tags to one form
 (paper Table 6: intro / outro / result groups).
 
-`id` is a YouTube-8M pseudo-id. Videos: either the third-party HF mirror
-(scripts/fetch_vitt_hf.py) or YouTube via scripts/resolve_yt8m_ids.py +
-scripts/download_videos.py. Name files <yt8m_id>.mp4.
+`id` is a YouTube-8M pseudo-id. Videos: YouTube via scripts/resolve_yt8m_ids.py +
+scripts/download_videos.py (residential IP). Name files <yt8m_id>.mp4.
+
+AVAILABILITY (2026-12-04): the official annotation file is AccessDenied and the
+only full third-party mirror (HF WHB139426/vitt) was deleted the same day. Only
+train-split derivatives survive (TimeIT, TRACE), with YouTube ids and one
+reference per video. This loader is kept for when the official file is obtained
+(e.g. from the authors); VidChapters-7M is the primary held-out set.
 """
 
 from __future__ import annotations

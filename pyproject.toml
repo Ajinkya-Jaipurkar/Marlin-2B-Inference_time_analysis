@@ -40,9 +40,8 @@ fast = [
 conv = [
     "causal-conv1d",
 ]
-# scripts/fetch_vitt_hf.py: range-request extraction from the ViTT HF mirror zips.
-vitt = [
-    "remotezip>=0.12",
+# scripts/fetch_vidchapters_hf.py (VidChapters-7M test from the Chapter-Llama HF release).
+data = [
     "huggingface_hub",
 ]
 
