@@ -1,4 +1,4 @@
-"""Download videos with yt-dlp at <=360p (Marlin resizes to ~448x448 anyway).
+"""Download videos with yt-dlp at <=360p (the video processor downsizes long videos further anyway).
 
 Input: JSON {local_id: youtube_id_or_url}. Files land as <video_dir>/<local_id>.mp4,
 which is what the loaders look for. Failures (deleted/private videos) go to
@@ -10,12 +10,15 @@ failed.txt; report the exact video-ID list you evaluated on.
   # ViTT (after resolve_yt8m_ids.py)
   python scripts/download_videos.py --map ~/data/vitt/test_yt.json --video-dir ~/data/vitt/videos
 
-Needs: pip install yt-dlp (not a project dependency on purpose).
+yt-dlp is a project dependency and runs as `python -m yt_dlp` from this venv.
+YouTube downloads also need a JavaScript runtime on PATH (deno recommended:
+`curl -fsSL https://deno.land/install.sh | sh`) and ffmpeg for merging.
 Respect YouTube's terms and the datasets' licences; do not redistribute videos.
 """
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -42,7 +45,7 @@ def main():
         if (out / f"{k}.mp4").exists():
             continue
         url = v if v.startswith("http") else f"https://www.youtube.com/watch?v={v}"
-        r = subprocess.run(["yt-dlp", "-q", "--no-warnings", "-f",
+        r = subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f",
                             "bv*[height<=360][ext=mp4]/b[height<=360]/bv*+ba/b",
                             "--merge-output-format", "mp4", "-o", str(out / f"{k}.%(ext)s"), url])
         if r.returncode != 0:

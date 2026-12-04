@@ -76,7 +76,6 @@ Copy the exact `find` prompt it prints into `configs/base.yaml: model.find_promp
 | ViTT | `ViTT-annotations.json` + `test_id.txt` | test (1,094) | Best held-out candidate. As of 2026-12-04 the official GCS links return AccessDenied; a third-party HF copy exists (`datasets/WHB139426/vitt`), verify counts before use |
 
 ```bash
-uv pip install yt-dlp
 python scripts/download_videos.py --youcook2 ~/data/youcook2/youcookii_annotations_trainval.json \
     --split validation --video-dir ~/data/youcook2/videos --limit 50
 python scripts/resolve_yt8m_ids.py --ids ~/data/vitt/test_id.txt --out ~/data/vitt/test_yt.json
