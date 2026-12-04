@@ -2,8 +2,8 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-runs/
-data/
+/runs/
+/data/
 *.mp4
 *.mkv
 *.webm
