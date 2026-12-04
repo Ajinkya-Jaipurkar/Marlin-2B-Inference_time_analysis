@@ -74,8 +74,9 @@ class MarlinModel(HFVideoLM):
         prof.extra["native"] = True
         return CaptionOutput(raw=raw, scene=scene, events=events, n_lines=n_lines,
                              n_dropped=len(dropped), dropped_lines=dropped,
-                             # re-tokenised count; can be off by a few tokens
-                             hit_token_limit=n_out >= c["max_new_tokens"] - 4,
+                             # re-tokenised count of the decoded text; measured 2041
+                             # for a generation that hit the 2048 cap, so allow slack
+                             hit_token_limit=n_out >= c["max_new_tokens"] - 16,
                              n_output_tokens=n_out, profile=prof, native=native)
 
     def native_find(self, video_path: str, event: str) -> FindOutput:

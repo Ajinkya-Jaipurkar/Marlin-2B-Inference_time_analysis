@@ -109,13 +109,44 @@ def main():
         print("  none matched '<x seconds>'; inspect this excerpt:")
         print("  ", re.sub(r"(<\|video_pad\|>)+", "<video_pad*N>", text)[:1500])
 
+    # What Marlin's NATIVE .caption()/.find() actually feeds the model: it calls
+    # processor.apply_chat_template directly (transformers' video processor,
+    # configured by processor_config.json), NOT qwen-vl-utils, so the FPS /
+    # FPS_MAX_FRAMES / VIDEO_MAX_PIXELS env vars may not apply to it.
+    native_model = getattr(m, "model", None)
+    if getattr(m, "use_native", False) and hasattr(native_model, "processor"):
+        vp = native_model.processor.video_processor
+        print("\n[native path] video_processor:",
+              {k: getattr(vp, k, None) for k in ("fps", "max_frames", "min_frames", "size")})
+        msgs = [{"role": "user", "content": [{"type": "video", "video": str(args.video)},
+                                             {"type": "text", "text": "x"}]}]
+        nat = native_model.processor.apply_chat_template(
+            msgs, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True)
+        nthw = nat.get("video_grid_thw")
+        print("[native path] video_grid_thw:", nthw.tolist() if nthw is not None else None,
+              "| input tokens:", int(nat["input_ids"].shape[1]))
+        del nat
+
     if args.determinism:
         a = m.caption(args.video)
         b = m.caption(args.video)
         print("\n[determinism] identical:", a.raw == b.raw,
               f"| events {len(a.events)} | dropped {a.n_dropped} | tokens {a.n_output_tokens}",
               f"| {a.profile.wall_s:.1f}s | peak reserved {a.profile.peak_reserved_mb} MB")
-        print(a.raw[:2000])
+        print("hit_token_limit:", a.hit_token_limit,
+              "| last event:", (a.events[-1] if a.events else None))
+        if a.profile.extra:
+            print("profile extra:", a.profile.extra)
+        print(a.raw)
+        if a.dropped_lines:
+            print("[dropped lines]", a.dropped_lines)
+        if a.events:
+            ev = a.events[len(a.events) // 2]
+            desc = ev.text
+            f = m.find(args.video, desc)
+            print(f"\n[find] query: {desc!r}\n  caption span: {ev}\n  raw: {f.raw!r}"
+                  f"\n  span: {f.span} format_ok: {f.format_ok}"
+                  f" | {f.profile.wall_s:.1f}s | peak reserved {f.profile.peak_reserved_mb} MB")
 
     if args.fidelity:
         if not hasattr(m, "native_caption"):
