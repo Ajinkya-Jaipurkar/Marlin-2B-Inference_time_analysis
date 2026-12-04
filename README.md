@@ -99,6 +99,20 @@ uv run python scripts/pilot_boundary.py --config configs/pilot.yaml \
     --coarse-from runs/local/baseline-<stamp>/predictions.jsonl
 ```
 
+Java is required for scoring (METEOR, the PTB tokenizer and therefore SODA_c).
+`run_baseline.py` and `pilot_boundary.py` check for it before loading the model;
+use `--no-eval` on `run_baseline.py` to run inference without it and score later.
+
+Resuming and re-scoring:
+
+```bash
+# continue an interrupted run (skips videos already in predictions.jsonl)
+uv run python scripts/run_baseline.py --config configs/local.yaml --run-dir runs/local/baseline-<stamp>
+# score an existing run without re-running the model
+uv run python scripts/evaluate.py --run-dir runs/local/baseline-<stamp>
+```
+Without `--run-dir`, `run_baseline.py` starts a fresh run directory and runs inference again.
+
 Each run dir holds `config.resolved.yaml`, `manifest.json` (git commit, package
 versions, GPU, video ids, the video processor's defaults and the settings
 applied), `predictions.jsonl` (raw text + parsed events + per-call time/VRAM +

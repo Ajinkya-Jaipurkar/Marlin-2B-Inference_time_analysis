@@ -88,3 +88,15 @@ def test_cut_window_is_frame_accurate(tmp_path):
     src = make_video(tmp_path / "src.mp4", seconds=20)
     out = cut_window(src, tmp_path / "w.mp4", 3.3, 9.7)
     assert abs(probe(out)["duration"] - 6.4) < 0.15
+
+
+def test_java_preflight_fails_before_model_load(monkeypatch):
+    import mdvc.cli
+    import mdvc.models
+
+    monkeypatch.setattr(mdvc.cli, "java_available", lambda: False)
+    monkeypatch.setattr(mdvc.models, "load_model", lambda cfg: pytest.fail("model loaded without Java"))
+    with pytest.raises(SystemExit, match="Java was not found"):
+        mdvc.cli.run_main(["--config", "configs/base.yaml"])
+    with pytest.raises(SystemExit, match="Java was not found"):
+        mdvc.cli.eval_main(["--run-dir", "does-not-matter"])
