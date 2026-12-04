@@ -41,12 +41,18 @@ def main():
     cfg = load_config(args.config, args.overrides)
     print("video env:", apply_video_env(cfg))
 
-    for mod in ("fla", "causal_conv1d", "flash_attn"):
+    notes = {
+        "accelerate": "REQUIRED for device_map (we fall back to .to(device) without it)",
+        "fla": "IMPORTANT: Gated DeltaNet delta-rule kernels; without it the slow torch path runs",
+        "causal_conv1d": "optional: short conv; torch fallback is cheap",
+        "flash_attn": "not used (we run attn_implementation=sdpa)",
+    }
+    for mod, note in notes.items():
         try:
             importlib.import_module(mod)
-            print(f"[kernels] {mod}: OK")
+            print(f"[deps] {mod}: OK")
         except Exception as e:
-            print(f"[kernels] {mod}: MISSING ({type(e).__name__})")
+            print(f"[deps] {mod}: MISSING ({type(e).__name__}) - {note}")
 
     import torch
     import transformers

@@ -36,21 +36,25 @@ tests/              CPU tests (pytest)
 
 ## Setup (Ubuntu, RTX 5060 Laptop 8 GB)
 
-The RTX 5060 is Blackwell (sm_120): it needs a CUDA 12.8+ PyTorch build. `pyproject.toml`
-points uv at the cu128 index for torch.
+`uv.lock` pins the stack (torch 2.15.0 from PyPI, a CUDA 13.2 build that supports
+Blackwell sm_120; transformers 5.26.0; accelerate; flash-linear-attention 0.6.1).
 
 ```bash
 sudo apt install ffmpeg default-jre-headless   # ffmpeg for clips, Java for METEOR/PTB tokenizer
-uv venv -p 3.12
-uv sync                  # torch (cu128), transformers>=5.7, qwen-vl-utils, torchcodec, pytest, ...
-# Gated DeltaNet fast path. Without it transformers silently falls back to slow,
-# memory-hungry torch ops (likely cause of the 459 s/find report on a 4090).
-# Second step because causal-conv1d compiles against the torch installed above.
-uv sync --extra fast
-# From now on always `uv sync --extra fast` (plain `uv sync` removes the kernels).
-huggingface-cli login            # accept the Marlin-2B terms on its HF page first
-uv run pytest -q                 # CPU tests, ~1 min (Java startup dominates)
+uv sync --extra fast     # everything + flash-linear-attention (pure-Python Triton kernels)
+uv run pytest -q         # CPU tests, ~1 min (Java startup dominates)
+huggingface-cli login    # accept the Marlin-2B terms on its HF page first
 ```
+
+Always sync with `--extra fast`: a plain `uv sync` removes the kernels again.
+
+Kernels, per Gated DeltaNet component (transformers falls back per function):
+
+| Package | Status | Why |
+|---|---|---|
+| `flash-linear-attention` (`fla`) | **needed** | delta-rule recurrence; the torch fallback is slow and memory-hungry |
+| `causal-conv1d` | optional | short depthwise conv; torch fallback is cheap. No wheel for torch 2.15, needs local nvcc 13.2 (`uv sync --extra fast --extra conv`), or set `model.use_kernels: true` + `uv pip install kernels` to fetch a prebuilt one from the HF kernels hub |
+| `flash-attn` | not used | we run `attn_implementation: sdpa` |
 
 PyCharm: point the interpreter at `.venv/bin/python`, mark `src` as Sources Root.
 

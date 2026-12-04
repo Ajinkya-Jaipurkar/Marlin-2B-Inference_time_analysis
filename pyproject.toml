@@ -26,11 +26,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Gated DeltaNet fast path. Without these, transformers silently falls back to
-# slow, memory-hungry PyTorch ops. causal-conv1d compiles against the installed
-# torch, so install in a second step: `uv sync` then `uv sync --extra fast`.
+# Gated DeltaNet fast path (Triton kernels, pure-Python wheel, no compiler).
+# This is the kernel that matters: without it the delta-rule recurrence runs as
+# slow, memory-hungry PyTorch ops. Install: `uv sync --extra fast`.
 fast = [
-    "flash-linear-attention",
+    "flash-linear-attention>=0.3",
+]
+# Optional CUDA extension for the short depthwise conv. transformers falls back
+# to a cheap torch conv per component, so this is a small win. It has no wheel
+# for recent torch/CUDA and needs a local nvcc matching torch.version.cuda.
+conv = [
     "causal-conv1d",
 ]
 
@@ -48,20 +53,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/mdvc"]
 
-# Local RTX 5060 (Blackwell, sm_120) needs a CUDA 12.8+ build of torch.
-# `uv sync` pulls torch from the cu128 index below.
+# torch comes from PyPI. Its Linux wheels are CUDA 13.x builds, which support
+# the RTX 5060 (Blackwell, sm_120) and Kaggle's T4 (sm_75). Exact versions are
+# pinned by uv.lock; every run also records them in manifest.json.
 # On Kaggle we do not use uv sync; see kaggle/setup.sh.
 [tool.uv]
 no-build-isolation-package = ["causal-conv1d"]
-
-[tool.uv.sources]
-torch = [{ index = "pytorch-cu128" }]
-torchvision = [{ index = "pytorch-cu128" }]
-
-[[tool.uv.index]]
-name = "pytorch-cu128"
-url = "https://download.pytorch.org/whl/cu128"
-explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

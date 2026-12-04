@@ -19,7 +19,7 @@ import inspect
 from ..parsing import parse_caption, parse_find, strip_thinking
 from ..profiling import profiled
 from ..types import CaptionOutput, FindOutput
-from .hf_video_lm import HFVideoLM, resolve_dtype
+from .hf_video_lm import HFVideoLM, has_accelerate, placement_kwargs, resolve_dtype
 
 
 def _call(fn, *args, **kwargs):
@@ -46,7 +46,9 @@ class MarlinModel(HFVideoLM):
         self.model = transformers.AutoModelForCausalLM.from_pretrained(
             m["hf_id"], trust_remote_code=True, dtype=self.dtype,
             attn_implementation=m.get("attn_implementation", "sdpa"),
-            device_map={"": m.get("device", "cuda")}, **common).eval()
+            **placement_kwargs(m), **common).eval()
+        if not has_accelerate():
+            self.model.to(m.get("device", "cuda"))
         if m.get("compile") and hasattr(self.model, "compile"):
             self.model.compile()
         self.tokenizer = transformers.AutoTokenizer.from_pretrained(

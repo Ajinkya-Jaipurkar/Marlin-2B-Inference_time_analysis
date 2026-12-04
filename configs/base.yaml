@@ -25,6 +25,7 @@ model:
   attn_implementation: sdpa  # never "eager": 24K-token score matrices OOM
   device: cuda
   compile: false
+  use_kernels: false         # true: fetch prebuilt kernels from the HF kernels hub (needs `pip install kernels`)
   caption:
     max_new_tokens: 2048
     do_sample: false

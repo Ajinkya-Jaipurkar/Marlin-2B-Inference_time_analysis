@@ -28,6 +28,24 @@ def resolve_dtype(name: str):
     return getattr(torch, name)
 
 
+def has_accelerate() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("accelerate") is not None
+
+
+def placement_kwargs(m: dict) -> dict:
+    """device_map needs accelerate; without it, load on CPU and .to(device) after.
+    use_kernels=True pulls prebuilt kernels (e.g. causal_conv1d) from the HF
+    kernels hub via the `kernels` package instead of compiling them."""
+    kw = {}
+    if has_accelerate():
+        kw["device_map"] = {"": m.get("device", "cuda")}
+    if m.get("use_kernels"):
+        kw["use_kernels"] = True
+    return kw
+
+
 class HFVideoLM:
     auto_class = "AutoModelForImageTextToText"
 
@@ -44,7 +62,9 @@ class HFVideoLM:
         self.model = cls.from_pretrained(
             m["hf_id"], trust_remote_code=True, dtype=self.dtype,
             attn_implementation=m.get("attn_implementation", "sdpa"),
-            device_map={"": m.get("device", "cuda")}, **common).eval()
+            **placement_kwargs(m), **common).eval()
+        if not has_accelerate():
+            self.model.to(m.get("device", "cuda"))
         if m.get("compile"):
             self.model = self.model.compile() if hasattr(self.model, "compile") else self.model
         self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
