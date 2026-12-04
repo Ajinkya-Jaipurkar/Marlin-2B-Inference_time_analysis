@@ -23,6 +23,8 @@ dependencies = [
     "av",
     "pillow",
     "nvidia-ml-py",
+    # scripts/download_videos.py; [default] adds yt-dlp-ejs for YouTube's JS challenges
+    "yt-dlp[default]",
 ]
 
 [project.optional-dependencies]
