@@ -1,0 +1,8 @@
+# Pilot: caption-mode boundaries vs find-mode boundaries on local windows.
+extends: local.yaml
+
+run:
+  name: pilot_boundary
+
+data:
+  limit: 30

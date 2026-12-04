@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+data/
+*.mp4
+*.mkv
+*.webm
+hf_cache/
+.idea/
+uv.lock.bak

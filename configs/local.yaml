@@ -1,0 +1,15 @@
+# Local: Ubuntu, RTX 5060 Laptop (8 GB, Blackwell sm_120, native bf16).
+# Start with Marlin defaults. If 8 GB OOMs, lower max_pixels before max_frames
+# (see README "Memory") and record which one you used.
+extends: base.yaml
+
+run:
+  output_root: runs/local
+
+model:
+  dtype: bfloat16
+
+data:
+  annotations: ~/data/youcook2/youcookii_annotations_trainval.json
+  video_dir: ~/data/youcook2/videos
+  limit: 20
