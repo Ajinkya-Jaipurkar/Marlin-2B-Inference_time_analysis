@@ -1,0 +1,69 @@
+# Shared defaults. Profiles (local.yaml, kaggle.yaml) extend this file.
+# Override anything from the CLI:  --set video.max_frames=128 --set data.limit=20
+
+run:
+  name: baseline
+  output_root: runs          # each run writes runs/<name>-<timestamp>/
+  seed: 0
+  resume: true               # skip video_ids already present in predictions.jsonl
+
+# Marlin's own defaults (model card). Exported as env vars before transformers
+# is imported, so they apply to Marlin's .caption()/.find() and to the
+# Qwen control (which also receives them per-message, see models/qwen_control.py).
+video:
+  reader: torchcodec         # FORCE_QWENVL_VIDEO_READER
+  fps: 2.0                   # FPS
+  max_frames: 240            # FPS_MAX_FRAMES  -> long videos are sampled sparser, not cut
+  min_frames: 4              # FPS_MIN_FRAMES
+  max_pixels: 200704         # VIDEO_MAX_PIXELS (~448x448)
+
+model:
+  name: marlin               # marlin | qwen_control
+  hf_id: NemoStation/Marlin-2B
+  revision: null             # pin a commit hash for the paper
+  dtype: auto                # auto -> bf16 if supported, else fp16 (T4)
+  attn_implementation: sdpa  # never "eager": 24K-token score matrices OOM
+  device: cuda
+  compile: false
+  caption:
+    max_new_tokens: 2048
+    do_sample: false
+  find:
+    max_new_tokens: 64
+  # Prompts used by the Qwen3.5-2B control only (Marlin uses its built-in ones).
+  # caption_prompt matches Marlin's canonical prompt as reported from
+  # modeling_marlin.py. find_prompt is only PARTLY known (middle elided in our
+  # notes). Run scripts/inspect_marlin.py and paste the exact strings here.
+  caption_prompt: >-
+    Provide a spatial description of this clip followed by time-ranged events.
+    For each event, give the time range as <start - end> and a short description.
+  find_prompt: >-
+    Identify the timestamps during which "{event}" takes place.
+    Output the answer in the format "From <start> to <end>."
+
+data:
+  dataset: youcook2          # youcook2 | vitt
+  annotations: null          # path to annotation file (see README "Data")
+  video_dir: null            # folder with <video_id>.<ext>
+  split: validation
+  ids_file: null             # optional: one video_id per line, restricts + orders
+  durations_file: null       # optional JSON {video_id: seconds}; else ffprobe
+  limit: null
+  min_duration: null
+  max_duration: null
+  video_exts: [mp4, mkv, webm]
+
+eval:
+  tiou_thresholds: [0.3, 0.5, 0.7, 0.9]
+  soda: true
+  duration_buckets: [0, 60, 120, 180, 300, 100000]   # seconds; 120 = Marlin's 240-frame cap at 2 FPS
+  bootstrap: 1000
+
+pilot:
+  window_pad_abs: 5.0        # seconds added on both sides of each coarse event
+  window_pad_rel: 0.5        # ... or this fraction of the event length, whichever is larger
+  min_window: 8.0            # seconds
+  run_global_find: true      # control: find() on the full video, same event text
+  clip_dir: null             # where window clips go; default <run_dir>/clips
+  keep_clips: false
+  max_events_per_video: 30

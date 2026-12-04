@@ -1,0 +1,10 @@
+mdvc
+Copyright 2026 Ajinkya Jaipurkar
+
+src/mdvc/metrics/dvc_eval.py is adapted from Scenic
+(https://github.com/google-research/scenic, scenic/projects/vid2seq/dvc_eval.py),
+Copyright The Scenic Authors, licensed under the Apache License 2.0.
+Modifications are listed in the file header.
+
+Caption scorers (CIDEr, METEOR, PTB tokenizer) come from the pycocoevalcap
+package at runtime and are not redistributed here.

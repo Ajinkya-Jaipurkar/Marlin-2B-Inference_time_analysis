@@ -1,0 +1,14 @@
+# ViTT test split (held-out candidate: not in Marlin's listed training sources;
+# still check video-ID overlap before calling it clean).
+extends: local.yaml
+
+run:
+  name: vitt_baseline
+
+data:
+  dataset: vitt
+  annotations: ~/data/vitt/ViTT-annotations.json
+  ids_file: ~/data/vitt/test_id.txt
+  video_dir: ~/data/vitt/videos
+  durations_file: null
+  split: test

@@ -1,0 +1,16 @@
+# Kaggle: T4 (Turing, sm_75). No native bf16, no FlashAttention-2.
+# fp16 + SDPA. UNTESTED: Qwen3.5 in fp16 may overflow; check outputs for NaNs /
+# garbage on the first few videos. Gated DeltaNet Triton kernels may not build
+# on sm_75, in which case transformers falls back to slow torch ops.
+extends: base.yaml
+
+run:
+  output_root: /kaggle/working/runs
+
+model:
+  dtype: float16
+  cache_dir: /kaggle/working/hf_cache
+
+data:
+  annotations: /kaggle/input/youcook2-annotations/youcookii_annotations_trainval.json
+  video_dir: /kaggle/input/youcook2-val-videos

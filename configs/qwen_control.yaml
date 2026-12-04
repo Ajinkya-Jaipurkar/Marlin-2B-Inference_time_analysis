@@ -1,0 +1,11 @@
+# Qwen3.5-2B control: same prompt, same frame sampling, no Marlin fine-tune.
+# Use with a profile:  --config configs/local.yaml --set model.name=qwen_control ...
+# or extend a profile directly as here.
+extends: local.yaml
+
+run:
+  name: qwen_control
+
+model:
+  name: qwen_control
+  hf_id: Qwen/Qwen3.5-2B
