@@ -14,6 +14,8 @@ scripts/inspect_marlin.py --fidelity checks this path reproduces native output.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from ..parsing import parse_caption, parse_find, strip_thinking
 from ..profiling import profiled
 from ..types import CaptionOutput, FindOutput
@@ -48,6 +50,30 @@ def placement_kwargs(m: dict) -> dict:
     return kw
 
 
+class NaNDetected(RuntimeError):
+    """Raised by the NaN guard when the LM head produces non-finite logits
+    (fp16 overflow on GPUs without bf16, e.g. Kaggle's T4)."""
+
+
+def install_nan_guard(module) -> object:
+    """Forward hook on the LM head: checks only the last position, so the cost
+    is one reduction over the vocabulary per decoding step."""
+    import torch
+
+    def hook(_mod, _inp, out):
+        logits = out[0] if isinstance(out, tuple) else out
+        if not torch.isfinite(logits[..., -1, :]).all():
+            raise NaNDetected("non-finite logits from the LM head")
+
+    return module.register_forward_hook(hook)
+
+
+def attn_candidates(requested: str) -> list[str]:
+    """Requested implementation first, then safer fallbacks."""
+    order = [requested, "sdpa", "eager"]
+    return [a for i, a in enumerate(order) if a and a not in order[:i]]
+
+
 class HFVideoLM:
     auto_class = "AutoModelForImageTextToText"
 
@@ -56,21 +82,67 @@ class HFVideoLM:
 
         self.cfg = cfg
         m = cfg["model"]
-        self.dtype = resolve_dtype(m.get("dtype", "auto"))
         common = dict(revision=m.get("revision"), cache_dir=m.get("cache_dir"))
         self.processor = transformers.AutoProcessor.from_pretrained(
             m["hf_id"], trust_remote_code=True, **common)
+        self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
+        self.load_weights(m.get("dtype", "auto"))
+        self.configure_video_processor()
+
+    def load_weights(self, dtype: str) -> None:
+        """(Re)load weights; used again by the fp32 fallback after a NaN."""
+        import transformers
+
+        m = self.cfg["model"]
+        common = dict(revision=m.get("revision"), cache_dir=m.get("cache_dir"))
+        if getattr(self, "model", None) is not None:
+            del self.model
+            try:
+                import torch
+
+                torch.cuda.empty_cache()
+            except Exception:
+                pass
+        self.dtype = resolve_dtype(dtype)
         cls = getattr(transformers, self.auto_class)
-        self.model = cls.from_pretrained(
-            m["hf_id"], trust_remote_code=True, dtype=self.dtype,
-            attn_implementation=m.get("attn_implementation", "sdpa"),
-            **placement_kwargs(m), **common).eval()
+        errors = {}
+        for attn in attn_candidates(m.get("attn_implementation", "sdpa")):
+            try:
+                self.model = cls.from_pretrained(
+                    m["hf_id"], trust_remote_code=True, dtype=self.dtype,
+                    attn_implementation=attn, **placement_kwargs(m), **common).eval()
+                self.attn_implementation = attn
+                break
+            except (ValueError, ImportError) as e:  # attention backend unavailable here
+                errors[attn] = f"{type(e).__name__}: {e}"
+        else:
+            raise RuntimeError(f"could not load with any attention implementation: {errors}")
+        self.load_notes = {"dtype": str(self.dtype), "attn_implementation": self.attn_implementation,
+                           "attn_fallback_errors": errors}
+        if errors:
+            print(f"[model] attention fallback -> {self.attn_implementation}: {errors}")
         if not has_accelerate():
             self.model.to(m.get("device", "cuda"))
-        if m.get("compile"):
-            self.model = self.model.compile() if hasattr(self.model, "compile") else self.model
-        self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
-        self.configure_video_processor()
+        if m.get("compile") and hasattr(self.model, "compile"):
+            self.model.compile()
+        if m.get("nan_guard", False):
+            head = self.model.get_output_embeddings()
+            self._nan_hook = install_nan_guard(head) if head is not None else None
+
+    @contextmanager
+    def video_override(self, **changes):
+        """Temporarily change video settings (e.g. total_pixels for find calls)."""
+        if not hasattr(self, "video"):
+            self.configure_video_processor()
+        saved = dict(self.video)
+        self.video.update({k: v for k, v in changes.items() if v is not None})
+        vp = self.processor.video_processor
+        vp.min_frames, vp.max_frames = self.video["min_frames"], self.video["max_frames"]
+        try:
+            yield self.video
+        finally:
+            self.video = saved
+            vp.min_frames, vp.max_frames = saved["min_frames"], saved["max_frames"]
 
     # ------------------------------------------------------------------ helpers
     def configure_video_processor(self) -> dict:
@@ -117,16 +189,19 @@ class HFVideoLM:
         return inputs.to(self.model.device)
 
     def generate(self, video_path: str, prompt: str, max_new_tokens: int,
-                 do_sample: bool = False):
+                 do_sample: bool = False, stopping=None):
         import torch
 
         with profiled() as prof:
             inputs = self._prepare(video_path, prompt)
             n_in = int(inputs["input_ids"].shape[1])
             thw = inputs.get("video_grid_thw")
+            gen_kw = dict(self.cfg["model"].get("generation_kwargs") or {})
+            if stopping is not None:
+                gen_kw["stopping_criteria"] = stopping(n_in)
             with torch.inference_mode():
                 out = self.model.generate(**inputs, max_new_tokens=max_new_tokens,
-                                          do_sample=do_sample)
+                                          do_sample=do_sample, **gen_kw)
             gen = out[0, n_in:]
             raw = self.tokenizer.decode(gen, skip_special_tokens=True)
         prof.extra.update(n_input_tokens=n_in, n_output_tokens=int(gen.shape[0]),
@@ -137,8 +212,13 @@ class HFVideoLM:
     def caption(self, video_path: str) -> CaptionOutput:
         m = self.cfg["model"]
         mx = m["caption"]["max_new_tokens"]
+        stopping = None
+        if m.get("loop_stop"):
+            from .loop_stop import make_loop_stop
+
+            stopping = make_loop_stop(self.tokenizer, self.cfg)
         raw, n_out, prof = self.generate(video_path, m["caption_prompt"], mx,
-                                         m["caption"].get("do_sample", False))
+                                         m["caption"].get("do_sample", False), stopping=stopping)
         raw = strip_thinking(raw)
         scene, events, dropped, n_lines = parse_caption(raw)
         return CaptionOutput(raw=raw, scene=scene, events=events, n_lines=n_lines,

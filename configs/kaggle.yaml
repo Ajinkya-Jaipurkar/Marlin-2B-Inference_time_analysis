@@ -9,6 +9,8 @@ run:
 
 model:
   dtype: float16
+  nan_guard: true
+  nan_fallback_dtype: float32   # 2B in fp32 ~ 9 GB, fits a 16 GB T4
   cache_dir: /kaggle/working/hf_cache
 
 data:

@@ -23,3 +23,10 @@ def test_predict_grid_matches_measured_marlin_input():
     assert (g["frame_h"], g["frame_w"]) == (160, 288)
     # frames stop growing at 768 (384 s); a 10-min video is sampled sparser
     assert predict_grid(600, 30, 480, 854, vs)["frames"] == 768
+
+
+def test_kaggle_profiles():
+    q = load_config(REPO_ROOT / "configs/kaggle_qwen.yaml")
+    assert q["model"]["name"] == "qwen_control" and q["model"]["dtype"] == "float16"
+    assert q["model"]["nan_guard"] is True and q["model"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert q["method"]["verify"]["rule"] == "agreement"

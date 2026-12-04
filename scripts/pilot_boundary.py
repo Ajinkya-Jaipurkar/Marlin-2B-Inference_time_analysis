@@ -48,12 +48,9 @@ from mdvc.config import load_config  # noqa: E402
 
 
 def window_for(s: float, e: float, dur: float, pc: dict) -> tuple[float, float]:
-    pad = max(pc["window_pad_abs"], pc["window_pad_rel"] * (e - s))
-    ws, we = max(0.0, s - pad), min(dur, e + pad)
-    short = pc["min_window"] - (we - ws)
-    if short > 0:  # grow symmetrically, then clamp
-        ws, we = max(0.0, ws - short / 2), min(dur, we + short / 2)
-    return ws, we
+    from mdvc.method.verify import window_for as _w
+
+    return _w(s, e, dur, pc["window_pad_abs"], pc["window_pad_rel"], pc["min_window"])
 
 
 def main(argv=None):

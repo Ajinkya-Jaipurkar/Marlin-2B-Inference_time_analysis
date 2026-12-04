@@ -25,6 +25,60 @@ def _common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--set", dest="overrides", action="append", default=[],
                    help="dotted override, repeatable: --set video.max_frames=128")
     p.add_argument("--run-dir", default=None, help="reuse/resume an existing run dir")
+    p.add_argument("--shard", default=None,
+                   help="i/n: process only shard i of n (e.g. 0/2 and 1/2 on two GPUs, same --run-dir)")
+
+
+def parse_shard(spec: str | None) -> tuple[int, int] | None:
+    if not spec:
+        return None
+    i, n = (int(x) for x in spec.split("/"))
+    if not 0 <= i < n:
+        raise ValueError(f"bad shard {spec!r}")
+    return i, n
+
+
+def shard_samples(samples: list, shard: tuple[int, int] | None) -> list:
+    """Deterministic round-robin over the (already ordered) sample list."""
+    if shard is None:
+        return samples
+    i, n = shard
+    return [s for k, s in enumerate(samples) if k % n == i]
+
+
+def predictions_path(run_dir: Path, shard: tuple[int, int] | None, stem: str = "predictions") -> Path:
+    return run_dir / (f"{stem}.jsonl" if shard is None else f"{stem}.shard{shard[0]}of{shard[1]}.jsonl")
+
+
+def read_predictions(run_dir: Path, stem: str = "predictions") -> dict[str, dict]:
+    """All predictions*.jsonl in a run dir (shards included); later lines win,
+    and a successful record is never replaced by a failed retry."""
+    from .runio import read_jsonl
+
+    recs: dict[str, dict] = {}
+    for path in sorted(Path(run_dir).glob(f"{stem}*.jsonl")):
+        for r in read_jsonl(path):
+            old = recs.get(r["video_id"])
+            if old is not None and not old.get("error") and r.get("error"):
+                continue
+            recs[r["video_id"]] = r
+    return recs
+
+
+def call_with_nan_fallback(model, fn, *args):
+    """Run fn(*args); on NaNDetected reload once in model.nan_fallback_dtype and retry.
+    Returns (result, note)."""
+    from .models.hf_video_lm import NaNDetected
+
+    try:
+        return fn(*args), None
+    except NaNDetected:
+        fb = model.cfg["model"].get("nan_fallback_dtype")
+        if not fb or str(getattr(model, "dtype", "")).endswith(fb):
+            raise
+        print(f"[model] NaN detected; reloading in {fb} for the rest of the run")
+        model.load_weights(fb)
+        return fn(*args), f"nan_fallback:{fb}"
 
 
 def _oom_types():
@@ -82,17 +136,21 @@ def run_main(argv: list[str] | None = None) -> Path:
     from .runio import JsonlWriter, make_run_dir, write_manifest
     from .video import predicted_input
 
-    samples = load_samples(cfg)
+    shard = parse_shard(args.shard)
+    all_samples = load_samples(cfg)
+    samples = shard_samples(all_samples, shard)
     run_dir = make_run_dir(cfg, args.run_dir)
     model = load_model(cfg)
     write_manifest(run_dir, cfg, {"video_processor": getattr(model, "processor_defaults", None),
                                   "video_settings": getattr(model, "video", None),
-                                  "n_samples": len(samples),
-                                  "video_ids": [s.video_id for s in samples]})
-    writer = JsonlWriter(run_dir / "predictions.jsonl")
+                                  "load": getattr(model, "load_notes", None),
+                                  "n_samples": len(all_samples), "shard": args.shard,
+                                  "video_ids": [s.video_id for s in all_samples]},
+                   name="manifest.json" if shard is None else f"manifest.shard{shard[0]}of{shard[1]}.json")
+    writer = JsonlWriter(predictions_path(run_dir, shard))
     done = writer.done_ids() if cfg["run"].get("resume", True) else set()
     todo = [s for s in samples if s.video_id not in done]
-    print(f"[run] {run_dir}  videos: {len(samples)} total, {len(todo)} to do")
+    print(f"[run] {run_dir}  shard {args.shard or '-'}  videos: {len(samples)}, {len(todo)} to do")
 
     system = cfg["model"]["name"]
     from tqdm import tqdm
@@ -102,7 +160,9 @@ def run_main(argv: list[str] | None = None) -> Path:
                "video_input_pred": predicted_input(s.video_path, cfg),
                "systems": {}, "caption": None, "error": None}
         try:
-            out = model.caption(s.video_path)
+            out, note = call_with_nan_fallback(model, model.caption, s.video_path)
+            if note:
+                rec["note"] = note
             rec["caption"] = out.to_json()
             rec["systems"][system] = [[e.start, e.end, e.text] for e in out.events]
         except _oom_types() as e:
@@ -112,8 +172,10 @@ def run_main(argv: list[str] | None = None) -> Path:
             rec["error"] = f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=3)}"
         writer.write(rec)
 
-    if not args.no_eval:
+    if not args.no_eval and shard is None:
         evaluate_run(run_dir, cfg)
+    elif shard is not None:
+        print(f"[run] shard done. When all shards finish: scripts/evaluate.py --run-dir {run_dir}")
     return run_dir
 
 
@@ -121,10 +183,9 @@ def evaluate_run(run_dir: Path, cfg: dict) -> dict:
     from .data import load_samples
     from .failures import Thresholds, analyse_video, write_annotation_csv, write_jsonl
     from .metrics.api import aggregate, aggregate_by_duration, evaluate_videos
-    from .runio import read_jsonl
     from .types import Event
 
-    recs = {r["video_id"]: r for r in read_jsonl(run_dir / "predictions.jsonl")}
+    recs = read_predictions(run_dir)
     samples = [s for s in load_samples(cfg) if s.video_id in recs]
     systems = sorted({k for r in recs.values() for k in (r.get("systems") or {})})
     e = cfg["eval"]

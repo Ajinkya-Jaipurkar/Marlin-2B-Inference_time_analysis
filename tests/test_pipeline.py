@@ -100,3 +100,74 @@ def test_java_preflight_fails_before_model_load(monkeypatch):
         mdvc.cli.run_main(["--config", "configs/base.yaml"])
     with pytest.raises(SystemExit, match="Java was not found"):
         mdvc.cli.eval_main(["--run-dir", "does-not-matter"])
+
+
+def test_shards_are_disjoint_and_cover():
+    from mdvc.cli import parse_shard, shard_samples
+
+    xs = list(range(11))
+    parts = [shard_samples(xs, parse_shard(f"{i}/3")) for i in range(3)]
+    assert sorted(sum(parts, [])) == xs and all(len(p) >= 3 for p in parts)
+    with pytest.raises(ValueError):
+        parse_shard("3/3")
+
+
+def test_read_predictions_merges_shards_and_keeps_successes(tmp_path):
+    from mdvc.cli import read_predictions
+
+    (tmp_path / "predictions.shard0of2.jsonl").write_text(
+        json.dumps({"video_id": "a", "error": None, "systems": {"m": []}}) + "\n")
+    (tmp_path / "predictions.shard1of2.jsonl").write_text(
+        json.dumps({"video_id": "b", "error": None}) + "\n" + json.dumps({"video_id": "a", "error": "OOM"}) + "\n")
+    recs = read_predictions(tmp_path)
+    assert set(recs) == {"a", "b"} and recs["a"]["error"] is None
+
+
+def test_nan_guard_raises():
+    torch = pytest.importorskip("torch")
+    from mdvc.models.hf_video_lm import NaNDetected, attn_candidates, install_nan_guard
+
+    head = torch.nn.Linear(4, 6)
+    install_nan_guard(head)
+    head(torch.ones(1, 3, 4))  # finite: fine
+    with torch.no_grad():
+        head.weight[0, 0] = float("nan")
+    with pytest.raises(NaNDetected):
+        head(torch.ones(1, 3, 4))
+    assert attn_candidates("flash_attention_2") == ["flash_attention_2", "sdpa", "eager"]
+    assert attn_candidates("sdpa") == ["sdpa", "eager"]
+
+
+@needs_ffmpeg
+@needs_java
+def test_run_method_end_to_end(dataset, monkeypatch):
+    """Baseline with a looping caption -> method ablations -> scored side by side."""
+    ann, vids, tmp = dataset
+    import mdvc.models
+
+    class LoopyModel(StubModel):
+        def caption(self, path):
+            out = super().caption(path)
+            out.events = out.events + [Event(1.0, 5.0, "a test pattern appears")]  # restart + recurrence
+            return out
+
+    monkeypatch.setattr(mdvc.models, "load_model", lambda cfg: LoopyModel(cfg))
+    from mdvc.cli import run_main
+
+    common = ["--set", f"data.annotations={ann}", "--set", f"data.video_dir={vids}",
+              "--set", f"run.output_root={tmp / 'runs'}", "--set", "eval.bootstrap=20"]
+    base = run_main(["--config", "configs/base.yaml", *common, "--run-dir", str(tmp / "base")])
+    sys.path.insert(0, "scripts")
+    import run_method
+
+    out = run_method.main(["--config", "configs/base.yaml", *common, "--baseline", str(base),
+                           "--ablate", "loops,loops+merge,loops+verify", "--run-dir", str(tmp / "m")])
+    recs = [json.loads(x) for x in (out / "predictions.jsonl").read_text().splitlines()]
+    r = recs[0]
+    assert len(r["systems"]["raw"]) == 3 and len(r["systems"]["loops"]) == 2
+    assert r["method_log"]["loops"][0]["fired"][0]["rule"] == "restart"
+    # stub find answers (1, 4) in clip time; event (0,5) window [0,10] -> (1,4)
+    assert r["systems"]["loops+verify"][0][:2] == [1.0, 4.0]
+    assert r["cost_s"]["loops+verify"]["standalone"] > 0
+    m = json.loads((out / "metrics.json").read_text())
+    assert {"raw", "loops", "loops+merge", "loops+verify"} <= set(m["systems"])
