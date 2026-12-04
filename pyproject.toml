@@ -40,6 +40,10 @@ fast = [
 conv = [
     "causal-conv1d",
 ]
+# scripts/fetch_vidchapters_hf.py (VidChapters-7M test from the Chapter-Llama HF release).
+data = [
+    "huggingface_hub",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]   # installed by default by `uv sync`

@@ -33,6 +33,8 @@ def load_samples(cfg: dict, require_video: bool = True) -> list[Sample]:
         from .youcook2 import load_youcook2 as loader
     elif name == "vitt":
         from .vitt import load_vitt as loader
+    elif name == "vidchapters":
+        from .vidchapters import load_vidchapters as loader
     else:
         raise ValueError(f"unknown dataset {name!r}")
 

@@ -736,6 +736,9 @@ dependencies = [
 conv = [
     { name = "causal-conv1d" },
 ]
+data = [
+    { name = "huggingface-hub" },
+]
 fast = [
     { name = "flash-linear-attention" },
 ]
@@ -751,6 +754,7 @@ requires-dist = [
     { name = "av" },
     { name = "causal-conv1d", marker = "extra == 'conv'" },
     { name = "flash-linear-attention", marker = "extra == 'fast'", specifier = ">=0.3" },
+    { name = "huggingface-hub", marker = "extra == 'data'" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "nvidia-ml-py" },
     { name = "pillow" },
@@ -764,7 +768,7 @@ requires-dist = [
     { name = "transformers", specifier = ">=5.7.0" },
     { name = "yt-dlp", extras = ["default"] },
 ]
-provides-extras = ["fast", "conv"]
+provides-extras = ["fast", "conv", "data"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]

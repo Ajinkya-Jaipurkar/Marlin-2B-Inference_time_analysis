@@ -1,0 +1,15 @@
+# VidChapters-7M test, primary held-out set: not in Marlin-2B's declared training data
+# (model card, checked 2026-12-04). Qwen3.5's video data is undisclosed, so say
+# "not in Marlin's declared data", not "unseen". Build with scripts/fetch_vidchapters_hf.py.
+extends: local.yaml
+
+run:
+  name: vidchapters_baseline
+
+data:
+  dataset: vidchapters
+  annotations: ~/data/vidchapters/chapters_test.json
+  ids_file: ~/data/vidchapters/ids_test_b0-120-300-600-900_n50_s0.txt
+  video_dir: ~/data/vidchapters/videos
+  durations_file: ~/data/vidchapters/durations.json   # from the downscaled files
+  limit: null

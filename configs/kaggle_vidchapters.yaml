@@ -1,0 +1,17 @@
+# Kaggle + VidChapters-7M test subset. Build the data once (a CPU session is enough):
+#   python scripts/fetch_vidchapters_hf.py audit --root /kaggle/working/vidchapters
+#   python scripts/fetch_vidchapters_hf.py fetch --root /kaggle/working/vidchapters
+# then save /kaggle/working/vidchapters as a private Kaggle Dataset (the mirror may
+# vanish) and point these paths at /kaggle/input/<name>/ for GPU sessions.
+extends: kaggle.yaml
+
+run:
+  name: vidchapters_baseline
+
+data:
+  dataset: vidchapters
+  annotations: /kaggle/working/vidchapters/chapters_test.json
+  ids_file: /kaggle/working/vidchapters/ids_test_b0-120-300-600-900_n50_s0.txt
+  video_dir: /kaggle/working/vidchapters/videos
+  durations_file: /kaggle/working/vidchapters/durations.json
+  limit: null

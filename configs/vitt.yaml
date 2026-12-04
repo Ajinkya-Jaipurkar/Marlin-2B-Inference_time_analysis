@@ -1,5 +1,6 @@
-# ViTT test split (held-out candidate: not in Marlin's listed training sources;
-# still check video-ID overlap before calling it clean).
+# ViTT. NOT CURRENTLY OBTAINABLE: official annotations are AccessDenied and the HF
+# mirror was deleted (2026-12-04). Kept for when the official file is obtained.
+# Not in Marlin-2B's declared data, but ViTT train is in TimeIT (TimeChat).
 extends: local.yaml
 
 run:
@@ -8,7 +9,9 @@ run:
 data:
   dataset: vitt
   annotations: ~/data/vitt/ViTT-annotations.json
-  ids_file: ~/data/vitt/test_id.txt
+  split: multi                    # multi | train | inter_annotator | all (ignored if ids_file)
+  ids_file: null
   video_dir: ~/data/vitt/videos
   durations_file: null
-  split: test
+  standardize_tags: true          # paper Table 6 (intro/outro/result); report which you used
+  limit: null
