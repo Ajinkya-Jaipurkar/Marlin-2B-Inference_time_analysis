@@ -42,10 +42,12 @@ points uv at the cu128 index for torch.
 ```bash
 sudo apt install ffmpeg default-jre-headless   # ffmpeg for clips, Java for METEOR/PTB tokenizer
 uv venv -p 3.12
-uv sync --extra model --extra dev
+uv sync                  # torch (cu128), transformers>=5.7, qwen-vl-utils, torchcodec, pytest, ...
 # Gated DeltaNet fast path. Without it transformers silently falls back to slow,
 # memory-hungry torch ops (likely cause of the 459 s/find report on a 4090).
-uv pip install --no-build-isolation flash-linear-attention causal-conv1d
+# Second step because causal-conv1d compiles against the torch installed above.
+uv sync --extra fast
+# From now on always `uv sync --extra fast` (plain `uv sync` removes the kernels).
 huggingface-cli login            # accept the Marlin-2B terms on its HF page first
 uv run pytest -q                 # CPU tests, ~1 min (Java startup dominates)
 ```

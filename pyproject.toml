@@ -12,12 +12,10 @@ dependencies = [
     # Official COCO caption scorers (CIDEr, METEOR, PTB tokenizer). METEOR and the
     # tokenizer shell out to Java, so a JRE (>=8) must be on PATH.
     "pycocoevalcap>=1.2",
-]
-
-[project.optional-dependencies]
-# Everything needed to run a model. Versions follow the Marlin-2B model card.
-model = [
+    # Inference stack, installed by a plain `uv sync`. Versions follow the
+    # Marlin-2B model card (transformers>=5.7 is what Qwen3.5 / Marlin need).
     "torch>=2.11.0",
+    "torchvision",          # fast video/image processors in transformers 5
     "transformers>=5.7.0",
     "accelerate>=1.0",
     "torchcodec",
@@ -26,13 +24,18 @@ model = [
     "pillow",
     "nvidia-ml-py",
 ]
+
+[project.optional-dependencies]
 # Gated DeltaNet fast path. Without these, transformers silently falls back to
-# slow, memory-hungry PyTorch ops. They need --no-build-isolation; see README.
+# slow, memory-hungry PyTorch ops. causal-conv1d compiles against the installed
+# torch, so install in a second step: `uv sync` then `uv sync --extra fast`.
 fast = [
     "flash-linear-attention",
     "causal-conv1d",
 ]
-dev = ["pytest>=8"]
+
+[dependency-groups]
+dev = ["pytest>=8"]   # installed by default by `uv sync`
 
 [project.scripts]
 mdvc-run = "mdvc.cli:run_main"
@@ -46,10 +49,14 @@ build-backend = "hatchling.build"
 packages = ["src/mdvc"]
 
 # Local RTX 5060 (Blackwell, sm_120) needs a CUDA 12.8+ build of torch.
-# `uv sync --extra model` pulls torch from the cu128 index below.
+# `uv sync` pulls torch from the cu128 index below.
 # On Kaggle we do not use uv sync; see kaggle/setup.sh.
+[tool.uv]
+no-build-isolation-package = ["causal-conv1d"]
+
 [tool.uv.sources]
 torch = [{ index = "pytorch-cu128" }]
+torchvision = [{ index = "pytorch-cu128" }]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

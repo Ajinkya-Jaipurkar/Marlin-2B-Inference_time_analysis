@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 pip install -q "torch>=2.11.0" torchvision --index-url https://download.pytorch.org/whl/cu128
-pip install -q -e ".[model]"
+pip install -q -e .   # torch already satisfied by the cu128 install above
 pip install -q --no-build-isolation flash-linear-attention causal-conv1d || \
   echo "WARN: fast DeltaNet kernels not installed; expect slow, memory-hungry fallback"
 which java >/dev/null || (apt-get -qq update && apt-get -qq install -y default-jre-headless)
