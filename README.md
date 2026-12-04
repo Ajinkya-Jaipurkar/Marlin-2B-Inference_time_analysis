@@ -77,8 +77,8 @@ Copy the exact `find` prompt it prints into `configs/base.yaml: model.find_promp
 | ViTT | `ViTT-annotations.json` | dev U test (`split: multi`) | Not currently obtainable (official file AccessDenied, HF mirror deleted 2026-12-04); loader kept |
 
 ```bash
-python scripts/download_videos.py --youcook2 ~/data/youcook2/youcookii_annotations_trainval.json \
-    --split validation --video-dir ~/data/youcook2/videos --limit 50
+python scripts/download_videos.py --youcook2 data/youcook2/youcookii_annotations_trainval.json \
+    --split validation --video-dir data/youcook2/videos --limit 50
 ```
 
 VidChapters-7M test (videos come from the Chapter-Llama HF release, so no YouTube
@@ -86,8 +86,8 @@ download is needed; YouTube blocks most datacenter IPs):
 
 ```bash
 uv sync --extra data        # or: pip install huggingface_hub
-python scripts/fetch_vidchapters_hf.py audit --root ~/data/vidchapters   # counts + video availability
-python scripts/fetch_vidchapters_hf.py fetch --root ~/data/vidchapters   # 4 duration buckets x 50, <=360p, <=4 FPS
+python scripts/fetch_vidchapters_hf.py audit --root data/vidchapters   # counts + video availability
+python scripts/fetch_vidchapters_hf.py fetch --root data/vidchapters   # 4 duration buckets x 50, <=360p, <=4 FPS
 uv run python scripts/run_baseline.py --config configs/vidchapters.yaml  # or configs/kaggle_vidchapters.yaml
 ```
 

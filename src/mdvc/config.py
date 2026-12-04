@@ -68,12 +68,16 @@ def load_config(path: str | os.PathLike, overrides: list[str] | None = None) -> 
             raise ValueError(f"override must be key=value, got {ov!r}")
         k, v = ov.split("=", 1)
         set_dotted(cfg, k.strip(), _parse_scalar(v))
-    # Expand ~ and env vars in path-like entries.
+    # Expand ~ and env vars in path-like entries; relative paths are relative to
+    # the repo root (not the shell's working directory or $HOME).
     for key in ("data.annotations", "data.video_dir", "data.ids_file", "run.output_root",
                 "model.cache_dir", "data.durations_file"):
         val = get_dotted(cfg, key)
         if isinstance(val, str):
-            set_dotted(cfg, key, os.path.expandvars(os.path.expanduser(val)))
+            val = os.path.expandvars(os.path.expanduser(val))
+            if not os.path.isabs(val):
+                val = str(REPO_ROOT / val)
+            set_dotted(cfg, key, val)
     return cfg
 
 

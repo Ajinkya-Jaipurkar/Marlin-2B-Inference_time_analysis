@@ -8,10 +8,10 @@ run:
 
 data:
   dataset: vitt
-  annotations: ~/data/vitt/ViTT-annotations.json
+  annotations: data/vitt/ViTT-annotations.json
   split: multi                    # multi | train | inter_annotator | all (ignored if ids_file)
   ids_file: null
-  video_dir: ~/data/vitt/videos
+  video_dir: data/vitt/videos
   durations_file: null
   standardize_tags: true          # paper Table 6 (intro/outro/result); report which you used
   limit: null

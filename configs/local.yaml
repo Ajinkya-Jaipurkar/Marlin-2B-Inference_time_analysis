@@ -10,6 +10,6 @@ model:
   dtype: bfloat16
 
 data:
-  annotations: ~/data/youcook2/youcookii_annotations_trainval.json
-  video_dir: ~/data/youcook2/videos
+  annotations: data/youcook2/youcookii_annotations_trainval.json
+  video_dir: data/youcook2/videos
   limit: 20

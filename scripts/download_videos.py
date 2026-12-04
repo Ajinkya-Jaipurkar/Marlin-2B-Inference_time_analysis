@@ -5,10 +5,10 @@ which is what the loaders look for. Failures (deleted/private videos) go to
 failed.txt; report the exact video-ID list you evaluated on.
 
   # YouCook2 validation
-  python scripts/download_videos.py --youcook2 ~/data/youcook2/youcookii_annotations_trainval.json \
-      --split validation --video-dir ~/data/youcook2/videos
+  python scripts/download_videos.py --youcook2 data/youcook2/youcookii_annotations_trainval.json \
+      --split validation --video-dir data/youcook2/videos
   # ViTT (after resolve_yt8m_ids.py; residential IP only, datacenter IPs get "confirm you are not a bot")
-  python scripts/download_videos.py --map ~/data/vitt/test_yt.json --video-dir ~/data/vitt/videos
+  python scripts/download_videos.py --map data/vitt/test_yt.json --video-dir data/vitt/videos
 
 yt-dlp is a project dependency and runs as `python -m yt_dlp` from this venv.
 YouTube downloads also need a JavaScript runtime on PATH (deno recommended:

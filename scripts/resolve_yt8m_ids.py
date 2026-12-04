@@ -5,7 +5,7 @@ http://research.google.com/youtube8m/video_id_conversion.html :
   GET http://data.yt8m.org/2/j/i/<first 2 chars>/<id>.js  ->  i("<id>","<youtube_id>");
 Unresolvable ids (removed videos) are written with an empty value.
 
-  python scripts/resolve_yt8m_ids.py --ids ~/data/vitt/test_id.txt --out ~/data/vitt/test_yt.json
+  python scripts/resolve_yt8m_ids.py --ids data/vitt/test_id.txt --out data/vitt/test_yt.json
 """
 import argparse
 import json
