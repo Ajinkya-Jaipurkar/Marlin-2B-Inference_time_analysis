@@ -1,4 +1,4 @@
-"""ViTT (Video Timeline Tags, Huang et al. 2020).
+"""ViTT (Video Timeline Tags, Huang et al. 2020, arXiv 2011.11760).
 
 ViTT-annotations.json holds one record per annotation set (JSON lines, or a JSON
 list; both accepted): {"id": <YouTube-8M id>, "annotations": [{"timestamp": ms,
@@ -9,13 +9,25 @@ Tags mark segment *starts*. Following Vid2Seq, segment i spans
 [t_i, t_{i+1}] and the last one ends at the video duration, so durations are
 required (from durations_file or ffprobe on the downloaded video).
 
-`id` is a YouTube-8M pseudo-id; resolve it to a YouTube id with
-scripts/resolve_yt8m_ids.py. Name downloaded files <yt8m_id>.mp4.
+Splits (`data.split`):
+  * with `data.ids_file` (official dev_id.txt / test_id.txt, or our own frozen
+    sample): only those ids, in that order. `split` is then just a label.
+  * `multi` (no ids file): videos with 2-3 non-empty sets, i.e. dev U test.
+    The README's rule is "train = videos with one set; videos with 2 or 3 sets
+    randomly split into dev and test; videos with >3 sets excluded". The random
+    dev/test assignment is only in the official id files, which are not
+    downloadable as of 2026-12-04 (GCS AccessDenied). For a training-free method
+    dev U test is held out as a whole; report it as "ViTT dev+test" and publish
+    the frozen id list.
+  * `train` (1 set), `inter_annotator` (>3 sets), `all`.
 
-AVAILABILITY (checked 2026-12-04): the official GCS links in the ViTT README
-return AccessDenied to anonymous requests. A third-party copy exists on
-Hugging Face (datasets/WHB139426/vitt); verify it against the paper's counts
-(test: 1,094 videos) before use.
+Tag normalisation follows the paper: lower-case, and with
+`data.standardize_tags: true` map the paraphrases of the top tags to one form
+(paper Table 6: intro / outro / result groups).
+
+`id` is a YouTube-8M pseudo-id. Videos: either the third-party HF mirror
+(scripts/fetch_vitt_hf.py) or YouTube via scripts/resolve_yt8m_ids.py +
+scripts/download_videos.py. Name files <yt8m_id>.mp4.
 """
 
 from __future__ import annotations
@@ -25,8 +37,18 @@ from collections import defaultdict
 
 from ..types import Event, Sample
 
+# Paper Table 6 (as summarised in our notes; check against the PDF before citing).
+TAG_SYNONYMS = {
+    "introduction": "intro", "opening": "intro",
+    "closing": "outro", "closure": "outro", "conclusion": "outro", "ending": "outro",
+    "end of video": "outro", "video closing": "outro",
+    "finished result": "result", "final result": "result", "results": "result",
+}
 
-def _read_records(path: str) -> list[dict]:
+SPLITS = ("multi", "train", "inter_annotator", "all")
+
+
+def read_records(path: str) -> list[dict]:
     with open(path) as f:
         text = f.read().strip()
     if text.startswith("["):
@@ -34,8 +56,16 @@ def _read_records(path: str) -> list[dict]:
     return [json.loads(ln) for ln in text.splitlines() if ln.strip()]
 
 
-def tags_to_events(tags: list[dict], duration: float | None) -> list[Event]:
-    pts = sorted(((float(t["timestamp"]) / 1000.0, str(t["tag"]).strip().lower())
+_read_records = read_records  # backwards-compatible name
+
+
+def normalize_tag(tag: str, standardize: bool = False) -> str:
+    t = " ".join(str(tag).strip().lower().split())
+    return TAG_SYNONYMS.get(t, t) if standardize else t
+
+
+def tags_to_events(tags: list[dict], duration: float | None, standardize: bool = False) -> list[Event]:
+    pts = sorted(((float(t["timestamp"]) / 1000.0, normalize_tag(t["tag"], standardize))
                   for t in tags), key=lambda x: x[0])
     events = []
     for i, (t, tag) in enumerate(pts):
@@ -46,20 +76,45 @@ def tags_to_events(tags: list[dict], duration: float | None) -> list[Event]:
     return events
 
 
-def load_vitt(d: dict, videos: dict[str, str], durations: dict[str, float]) -> list[Sample]:
+def group_sets(records: list[dict]) -> dict[str, list[list[dict]]]:
+    """id -> list of non-empty annotation sets."""
     groups: dict[str, list[list[dict]]] = defaultdict(list)
-    for rec in _read_records(d["annotations"]):
+    for rec in records:
         if rec.get("annotations"):
             groups[rec["id"]].append(rec["annotations"])
+    return dict(groups)
+
+
+def split_ids(groups: dict[str, list], split: str) -> list[str]:
+    n = {k: len(v) for k, v in groups.items()}
+    if split == "multi":
+        keep = [k for k, c in n.items() if 2 <= c <= 3]
+    elif split == "train":
+        keep = [k for k, c in n.items() if c == 1]
+    elif split == "inter_annotator":
+        keep = [k for k, c in n.items() if c > 3]
+    elif split == "all":
+        keep = list(n)
+    else:
+        raise ValueError(f"ViTT split {split!r} needs data.ids_file (official ids are not "
+                         f"downloadable); without one use one of {SPLITS}")
+    return sorted(keep)
+
+
+def load_vitt(d: dict, videos: dict[str, str], durations: dict[str, float]) -> list[Sample]:
+    groups = group_sets(read_records(d["annotations"]))
+    standardize = bool(d.get("standardize_tags", False))
+    # With an ids_file, base.load_samples restricts and orders afterwards.
+    ids = sorted(groups) if d.get("ids_file") else split_ids(groups, d.get("split") or "multi")
     out = []
-    for vid in sorted(groups):
+    for vid in ids:
         path = videos.get(vid)
         dur = durations.get(vid)
         if dur is None and path:
             from ..video import probe
 
             dur = probe(path)["duration"]
-        refs = [tags_to_events(tags, dur) for tags in groups[vid]]
+        refs = [tags_to_events(tags, dur, standardize) for tags in groups[vid]]
         refs = [r for r in refs if r]
         if not refs:
             continue

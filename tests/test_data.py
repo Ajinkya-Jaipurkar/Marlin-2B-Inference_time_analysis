@@ -33,7 +33,51 @@ def test_youcook2_and_vitt_loaders(tmp_path):
     durs = tmp_path / "d.json"
     durs.write_text(json.dumps({"AbCd": 20.0}))
     cfg = load_config(REPO_ROOT / "configs/base.yaml",
-                      ["data.dataset=vitt", f"data.annotations={v}", f"data.durations_file={durs}"])
+                      ["data.dataset=vitt", "data.split=multi", f"data.annotations={v}",
+                       f"data.durations_file={durs}"])
     s = load_samples(cfg, require_video=False)
     assert len(s) == 1 and len(s[0].references) == 2
     assert s[0].references[0][-1].end == 20.0
+
+
+def test_vitt_split_rule_and_tag_standardization(tmp_path):
+    from mdvc.data.vitt import group_sets, normalize_tag, split_ids
+
+    recs = [{"id": "one", "annotations": [{"timestamp": 0, "tag": "a"}]},
+            {"id": "two", "annotations": [{"timestamp": 0, "tag": "a"}]},
+            {"id": "two", "annotations": [{"timestamp": 0, "tag": "b"}]},
+            {"id": "two", "annotations": []},                       # empty set does not count
+            {"id": "four", "annotations": [{"timestamp": 0, "tag": "a"}]},
+            ] + [{"id": "four", "annotations": [{"timestamp": 0, "tag": "x"}]}] * 3
+    g = group_sets(recs)
+    assert split_ids(g, "train") == ["one"]
+    assert split_ids(g, "multi") == ["two"]
+    assert split_ids(g, "inter_annotator") == ["four"]
+    assert split_ids(g, "all") == ["four", "one", "two"]
+    try:
+        split_ids(g, "test")
+        raise AssertionError("expected ValueError without ids_file")
+    except ValueError:
+        pass
+    assert normalize_tag("  Final   Result ") == "final result"
+    assert normalize_tag("  Final   Result ", standardize=True) == "result"
+    assert normalize_tag("Opening", standardize=True) == "intro"
+    assert normalize_tag("Mixing flour", standardize=True) == "mixing flour"
+
+
+def test_vitt_ids_file_overrides_split(tmp_path):
+    v = tmp_path / "vitt.json"
+    v.write_text(json.dumps([
+        {"id": "solo", "annotations": [{"timestamp": 0, "tag": "Closing"}]},
+        {"id": "pair", "annotations": [{"timestamp": 0, "tag": "x"}]},
+        {"id": "pair", "annotations": [{"timestamp": 0, "tag": "y"}]}]))
+    ids = tmp_path / "ids.txt"
+    ids.write_text("solo\n")
+    durs = tmp_path / "d.json"
+    durs.write_text(json.dumps({"solo": 10.0, "pair": 10.0}))
+    cfg = load_config(REPO_ROOT / "configs/base.yaml",
+                      ["data.dataset=vitt", "data.split=test", f"data.ids_file={ids}",
+                       f"data.annotations={v}", f"data.durations_file={durs}", "data.standardize_tags=true"])
+    s = load_samples(cfg, require_video=False)
+    assert [x.video_id for x in s] == ["solo"]
+    assert s[0].references[0][0].text == "outro"

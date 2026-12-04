@@ -739,6 +739,10 @@ conv = [
 fast = [
     { name = "flash-linear-attention" },
 ]
+vitt = [
+    { name = "huggingface-hub" },
+    { name = "remotezip" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -751,12 +755,14 @@ requires-dist = [
     { name = "av" },
     { name = "causal-conv1d", marker = "extra == 'conv'" },
     { name = "flash-linear-attention", marker = "extra == 'fast'", specifier = ">=0.3" },
+    { name = "huggingface-hub", marker = "extra == 'vitt'" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "nvidia-ml-py" },
     { name = "pillow" },
     { name = "pycocoevalcap", specifier = ">=1.2" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qwen-vl-utils", specifier = ">=0.0.14" },
+    { name = "remotezip", marker = "extra == 'vitt'", specifier = ">=0.12" },
     { name = "torch", specifier = ">=2.11.0" },
     { name = "torchcodec" },
     { name = "torchvision" },
@@ -764,7 +770,7 @@ requires-dist = [
     { name = "transformers", specifier = ">=5.7.0" },
     { name = "yt-dlp", extras = ["default"] },
 ]
-provides-extras = ["fast", "conv"]
+provides-extras = ["fast", "conv", "vitt"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]
@@ -1496,6 +1502,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/71/61/e4a5e2b2c7a630a857bb0bd698d15a34841b5998c6947a8dc3f98347da5e/regex-2026.12.2-cp313-cp313-win32.whl", hash = "sha256:cd9f14157a05616fa821b904c0e9db830fd0bebe9c224a961115058fc5cfe73c", size = 272623, upload-time = "2026-12-02T21:24:18.13Z" },
     { url = "https://files.pythonhosted.org/packages/d4/cd/c0546fa551fdeee9db79262e122f507e171b51ab60858c6dbd41dd428990/regex-2026.12.2-cp313-cp313-win_amd64.whl", hash = "sha256:644d49c31e2af56176bf8f1e7936696924b254e25169a78c66605287fbe09d99", size = 283480, upload-time = "2026-12-02T21:24:19.855Z" },
     { url = "https://files.pythonhosted.org/packages/3a/5b/bd2fe6d525f3c19dcd184d57af6d5af368244f3e1643397a1cb7dfe07c76/regex-2026.12.2-cp313-cp313-win_arm64.whl", hash = "sha256:a0e6bec53d7cc711cdebe44d7079b7c1dc9f114819e8db45313d652aa2cc8e8a", size = 283850, upload-time = "2026-12-02T21:24:21.263Z" },
+]
+
+[[package]]
+name = "remotezip"
+version = "0.12.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2d/59/fce81d37a393329b4604a3095fe8aa2df216f2de8d70fafced6c57ee7b24/remotezip-0.12.6.tar.gz", hash = "sha256:54a9d93bfe015ec79aa3a3869f0666360aa8d02626c16956e65ca7f33274b4fa", size = 8298, upload-time = "2026-08-29T10:10:13.068Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cd/75/da5d9332dd0e2d1aff6ee1e5eb84527f0bda6054bd16fe7789f0f51e953a/remotezip-0.12.6-py3-none-any.whl", hash = "sha256:ffbfe0d8658fd56b8de540686ae647e50150f6ee7ec25a2cd96fa6fbadb84418", size = 8573, upload-time = "2026-08-29T10:10:12.086Z" },
 ]
 
 [[package]]

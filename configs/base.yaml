@@ -58,7 +58,8 @@ data:
   dataset: youcook2          # youcook2 | vitt
   annotations: null          # path to annotation file (see README "Data")
   video_dir: null            # folder with <video_id>.<ext>
-  split: validation
+  split: validation          # youcook2: training|validation; vitt: multi|train|inter_annotator|all
+  standardize_tags: false    # vitt only: map paraphrased top tags (paper Table 6)
   ids_file: null             # optional: one video_id per line, restricts + orders
   durations_file: null       # optional JSON {video_id: seconds}; else ffprobe
   limit: null

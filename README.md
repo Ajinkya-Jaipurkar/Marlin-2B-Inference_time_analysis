@@ -14,12 +14,12 @@ event boundaries than its `caption` mode.
 ## Layout
 
 ```
-configs/            base.yaml + profiles: local, kaggle, qwen_control, pilot, vitt
+configs/            base.yaml + profiles: local, kaggle, qwen_control, pilot, vitt, kaggle_vitt
 src/mdvc/
   config.py         YAML `extends:` + `--set a.b=c` overrides; exports video env vars
   models/marlin.py  Marlin .caption()/.find() wrapper: time, VRAM, re-parse, dropped lines
   models/hf_video_lm.py  generic chat-template + generate path (Qwen3.5-2B control)
-  data/             youcook2.py, vitt.py (multi-reference), base.py (lookup, durations, filters)
+  data/             youcook2.py, vitt.py (multi-reference, split rule, tag standardisation), base.py
   metrics/dvc_eval.py   vendored Vid2Seq/Scenic evaluator (Apache-2.0), unchanged logic
   metrics/api.py    per-video SODA_c / CIDEr / METEOR / P-R@tIoU + bootstrap CIs, duration buckets
   failures.py       automatic failure taxonomy + CSV for human labels
@@ -29,7 +29,7 @@ scripts/
   evaluate.py       re-score a run dir
   pilot_boundary.py caption-mode vs find-mode (global and local window) boundaries
   inspect_marlin.py env + model checks: kernels, prompts, frames, timestamp tokens, determinism
-  download_videos.py, resolve_yt8m_ids.py
+  download_videos.py, resolve_yt8m_ids.py, fetch_vitt_hf.py (ViTT HF mirror audit + subset fetch)
 kaggle/setup.sh     Kaggle bootstrap
 tests/              CPU tests (pytest)
 ```
@@ -73,13 +73,24 @@ Copy the exact `find` prompt it prints into `configs/base.yaml: model.find_promp
 | Dataset | Annotations | Split used | Notes |
 |---|---|---|---|
 | YouCook2 | `youcookii_annotations_trainval.json` from the YouCook2 site | validation (457) | **Possibly contaminated**: Marlin lists YouCook2 as a training source, split unknown |
-| ViTT | `ViTT-annotations.json` + `test_id.txt` | test (1,094) | Best held-out candidate. As of 2026-12-04 the official GCS links return AccessDenied; a third-party HF copy exists (`datasets/WHB139426/vitt`), verify counts before use |
+| ViTT | `ViTT-annotations.json` from the HF mirror (`scripts/fetch_vitt_hf.py`) | dev U test (`split: multi`, frozen sample via `ids_file`) | Primary held-out set: not in Marlin's declared data. Official links are dead and official split ids are unavailable; see [docs/eval_datasets.md](docs/eval_datasets.md) for the audit and caveats (tag-style references) |
 
 ```bash
 python scripts/download_videos.py --youcook2 ~/data/youcook2/youcookii_annotations_trainval.json \
     --split validation --video-dir ~/data/youcook2/videos --limit 50
-python scripts/resolve_yt8m_ids.py --ids ~/data/vitt/test_id.txt --out ~/data/vitt/test_yt.json
-python scripts/download_videos.py --map ~/data/vitt/test_yt.json --video-dir ~/data/vitt/videos
+```
+
+ViTT (YouTube blocks datacenter IPs, so on Kaggle/Colab use the HF mirror; range
+requests pull only the needed zip members, downscaled to <=360p without audio):
+
+```bash
+uv sync --extra vitt        # or: pip install remotezip huggingface_hub
+python scripts/fetch_vitt_hf.py audit --root ~/data/vitt                 # compare with the paper first
+python scripts/fetch_vitt_hf.py fetch --root ~/data/vitt --split multi --n 300 --seed 0
+uv run python scripts/run_baseline.py --config configs/vitt.yaml         # or configs/kaggle_vitt.yaml
+# from a residential connection, YouTube also works (ids file from `fetch`):
+python scripts/resolve_yt8m_ids.py --ids ~/data/vitt/ids_multi_n300_s0.txt --out ~/data/vitt/yt.json
+python scripts/download_videos.py --map ~/data/vitt/yt.json --video-dir ~/data/vitt/videos
 ```
 
 Many videos are gone from YouTube. Always report the exact N and keep the

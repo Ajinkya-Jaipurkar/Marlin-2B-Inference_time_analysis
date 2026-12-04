@@ -40,6 +40,11 @@ fast = [
 conv = [
     "causal-conv1d",
 ]
+# scripts/fetch_vitt_hf.py: range-request extraction from the ViTT HF mirror zips.
+vitt = [
+    "remotezip>=0.12",
+    "huggingface_hub",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]   # installed by default by `uv sync`
