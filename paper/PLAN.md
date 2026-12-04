@@ -1,29 +1,29 @@
-# Figure and table plan
+# Figure and table plan (empirical-study framing, 2026-12-04)
 
-Every figure and table is tied to one claim and one run. Nothing is drawn until
-the run exists. "Run" names refer to `scripts/` in this repo.
+The paper is an empirical study, not a method paper. Every figure and table
+backs one finding and comes from one run. Numbers marked † are provisional
+(n=20, YouCook2 val) and must be replaced by full-run values.
 
-| # | Type | Claim it supports | Content | Run that produces it | Status |
+| # | Type | Finding | Content | Run | Status |
 |---|---|---|---|---|---|
-| Fig. 1 | Teaser timeline | Raw small-model DVC output is loopy and over-segmented; cleaning fixes it | One long YouCook2/ViTT video: reference, raw Marlin, after pipeline. Colour = matched / duplicate / loop / unmatched | B0 + pipeline on 1 video | needs pipeline |
-| Fig. 2 | Method diagram | Pipeline is three cheap, separable stages | Raw text → loop truncation → merge → (local-window `find`) → output; GPU cost per stage annotated | none (drawing) | can draw now; stage 3 dashed until pilot |
-| Fig. 3 | Line plot | Quality falls with length at fixed budget (RQ1) | x = duration bucket (0/60/120/240/384/∞ s); y = SODA_c, P@0.3, R@0.3 with CIs; secondary axis = per-frame pixels P(T) | B0 full run, `per_video.*.jsonl` | needs full run |
-| Fig. 4 | Stacked bars | Which failures grow with length | Per bucket: rate of loop / duplicate / merge / split / mislocalised / unmatched | `failures.jsonl` from B0 | needs full run |
-| Fig. 5 | Qualitative | Where the method helps and where it fails | 2–3 timelines incl. one failure of the method | pipeline runs | later |
-| Tab. 1 | Data | Honest scope | Dataset, split, N requested/available, mean duration, refs/video, contamination status | `manifest.json` | partly available |
-| Tab. 2 | Main results (RQ2) | Pipeline improves DVC over raw and decoding baselines | Rows: B0, B1 (Qwen3.5-2B), rep. penalty, n-gram block, nucleus, +trunc, +trunc+merge, +all. Cols: SODA_c, CIDEr, METEOR, F1 per dataset, paired Δ with CI | B0, B1, pipeline | needs runs |
-| Tab. 3 | Boundary pilot (RQ3) | Local-window re-grounding beats caption-mode boundaries | best-tIoU: caption vs global find vs local find, per bucket, paired CI; rejection rate | `pilot_boundary.py` → `pilot_summary.json` | running |
-| Tab. 4 | Cost | Pipeline is cheap | s/video and peak VRAM per stage; tokens saved by early loop stop | `predictions.jsonl` profiles | needs runs |
-| Tab. 5 | Ablations | Each design choice matters (or not) | Merge thresholds, span rule, loop detector variant, window padding, budget B vs B/2, pipeline on Qwen control, top-k oracle | ablation runs | later |
+| Fig. 1 | Teaser timeline | All three | One long video: reference, raw Marlin (fragmented and looping), +loop cut, +self-grounding (shrunk spans) | B0, I1, I3 on 1 video | after full runs |
+| Tab. 1 | Data | Scope | YouCook2 val and VidChapters-7M test: N requested and available, durations, refs/video, contamination status | `manifest.json` | partly available |
+| Tab. 2 | Main DVC numbers | F1 | SODA_c, CIDEr, METEOR, P, R, F1 with CIs, per dataset | B0 full runs | pending |
+| Fig. 2 | Line plot | F1 | SODA_c, P@0.3, R@0.3 vs duration bucket; secondary axis = per-frame pixels P(T) | `per_video.*.jsonl` | pending |
+| Fig. 3 | Stacked bars | F1 | Failure rates per bucket: loop, fragment/split, merge, mislocalised, unmatched | `failures.jsonl` | pending |
+| Tab. 3 | Interventions | F2 | B0, +loop cut, +merge, both, rep. penalty, n-gram block, nucleus, top-k oracle; paired ΔSODA_c with CI. † loop cut +0.18 [+0.02, +0.38]; merge found 0 duplicates | `run_method.py` | † pilot, pending full |
+| Tab. 4 | Self-grounding | F3 | best-tIoU: caption vs global find vs local find, per bucket, paired CI; verify-stage F1. † local find −0.047 [−0.070, −0.024]; verify F1 −4.8 | `pilot_boundary.py` | † pilot, pending full |
+| Fig. 4 | Diagnosis | F3 | (a) span length caption vs find († shrink ~50%); (b) histogram of caption/find tIoU († 38% agree at 0.5) | pilot outputs | † pilot |
+| Tab. 5 | Cost | All | s/video and peak VRAM per intervention; tokens saved by early loop stop | `predictions.jsonl` profiles | pending |
+| Tab. 6 | Analysis | F2, F3 | Merge threshold sweep, loop detector variants, window padding, budget B vs B/2 | ablation runs | later |
+| Fig. 5 | Qualitative | All | 2–3 timelines, including one where the loop cut removes a correct event | — | later |
 
-## Minimum viable paper (if time runs short)
+## Minimum viable paper
 
-Fig. 2, Fig. 3, Fig. 4, Tab. 1, Tab. 2 (trunc + merge only), Tab. 4. Refinement
-and Tab. 3 are dropped if the pilot is negative, and the negative result goes
-into Ablations as a short paragraph with the budget arithmetic explaining it.
+Tab. 1–4, Fig. 2–4. Cost (Tab. 5) is cheap to add. The qualitative figure is optional.
 
 ## Rules
 
-* All numbers flow through `numbers.tex`; tables are generated from `metrics.json` by a script (to write), not typed.
+* Numbers enter only through `numbers.tex`. Provisional ones use the `\prov` dagger.
 * Report N, CIs and the run directory for every number.
-* Primary claims rest on the held-out set; YouCook2 is reported but flagged as possibly contaminated.
+* The held-out claim rests on VidChapters-7M. YouCook2 is flagged as possibly seen in training.

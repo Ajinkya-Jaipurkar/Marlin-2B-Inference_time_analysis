@@ -1,5 +1,4 @@
-\section{Ablations and Analysis}
+\section{Analysis}
 \label{sec:ablations}
-\outline{(a) Merge thresholds $\tau_d,\sigma$ sweep and span/caption rule. (b) Loop detector: monotonicity only vs.\ + recurrence; truncate vs.\ regenerate. (c) Refinement window padding $p$. (d) Pixel budget B vs.\ B/2 (does the gap scale with resolution?). (e) Order of stages. (f) Same pipeline on the Qwen3.5-2B control: are the gains Marlin-specific?}
-\outline{Metric sanity: how much of the \sodac{} gain comes from fewer predictions alone? Compare against a ``keep top-$k$ by length'' heuristic with $k$ = reference count (oracle) and $k$ fixed.}
-\tbd{all ablation results}
+\outline{(a) Loop detector variants: monotonicity only vs.\ + recurrence; truncate vs.\ regenerate the tail. (b) Merge threshold sweep (supports the I2 null). (c) I3 window padding $p$ and global vs.\ local \texttt{find} (is the harm from the mode or the window?). (d) Pixel budget $B$ vs.\ $B/2$: does the length trend follow per-frame resolution? (e) Optional: same interventions on the Qwen3.5-2B control. (f) Metric sanity: top-$k$ oracle with $k$ = reference count.}
+\tbd{all analysis results}

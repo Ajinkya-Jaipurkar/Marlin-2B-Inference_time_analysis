@@ -5,7 +5,8 @@
 % the CVPR author-kit repository into this folder, then comment out the
 % "fallback layout" block and uncomment the \usepackage[pagenumbers]{cvpr} line.
 %
-% Status: SKELETON. Abstract, Method and Results are outlines only.
+% Status: SKELETON, reframed 2026-12-04 as an EMPIRICAL STUDY (not a method paper).
+% Abstract and Results are outlines only. Numbers marked \prov are n=20 provisional.
 % Every number in the text comes from numbers.tex (measured, with source run
 % dir) or is a \todo. Never type a result directly into a section file.
 
@@ -37,7 +38,7 @@
 % ---- project macros
 \newcommand{\etal}{et~al.\@}
 \newcommand{\marlin}{Marlin-2B}
-\newcommand{\method}{\textsc{MethodName}}   % TODO name the pipeline
+
 \newcommand{\sodac}{SODA\textsubscript{c}}
 \newcommand{\tiou}{tIoU}
 % \outline{...}: an argument the section must make. Remove when prose replaces it.
@@ -48,7 +49,12 @@
 
 \input{numbers}   % measured numbers only, each with its source run
 
-\title{\todo[inline]{Working title}Where Small Video-LLMs Break on Dense Video Captioning,\\and Training-Free Fixes at Inference Time}
+% Title options (pick one; all analysis-first):
+%  (A) Where Small Video-LLMs Break on Dense Video Captioning: Length, Loops, and the Limits of Self-Grounding
+%  (B) Longer Videos, Worse Events: An Empirical Study of a 2B Video-LLM for Dense Video Captioning
+%  (C) Can a Small Video-LLM Fix Its Own Dense Captions? Loops, Over-Segmentation, and Self-Grounding
+%  (D) Dense Video Captioning on 8 GB: What Breaks, What Cheap Fixes Recover, and What Doesn't
+\title{Where Small Video-LLMs Break on Dense Video Captioning:\\Length, Loops, and the Limits of Self-Grounding}
 
 \author{Ajinkya Jaipurkar\\
 {\small\todo[inline]{affiliation, email}}}
@@ -60,7 +66,7 @@
 \input{sections/01_introduction}
 \input{sections/02_related_work}
 \input{sections/03_problem}
-\input{sections/04_method}
+\input{sections/04_interventions}
 \input{sections/05_setup}
 \input{sections/06_results}
 \input{sections/07_ablations}

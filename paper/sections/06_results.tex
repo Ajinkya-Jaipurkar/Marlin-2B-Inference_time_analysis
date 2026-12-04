@@ -1,22 +1,21 @@
 \section{Results}
 \label{sec:results}
-% OUTLINE ONLY. No numbers until they are in numbers.tex from a real run.
+% OUTLINE ONLY. Numbers in outlines carry \prov (n=20); replace with full-run values.
 
-\subsection{Failure analysis versus video length (RQ1)}
-\outline{Fig.~3: \sodac{}, precision, recall vs.\ duration bucket, with per-frame resolution $P(T)$ on a secondary axis. Fig.~4: stacked failure-rate bars per bucket. Claim to test: loop and duplicate rates rise with $T$; boundary error rises as $P(T)$ falls.}
-\tbd{results}
+\subsection{Finding 1: how DVC output fails as videos get longer}
+\outline{Tab.~2: \sodac{}/CIDEr/METEOR/P/R/F1 on YouCook2 val and VidChapters-7M test. Fig.~2: \sodac{}, P@0.3, R@0.3 vs.\ duration bucket with per-frame pixels $P(T)$ on a secondary axis. Fig.~3: failure-rate bars per bucket. Pilot shape to test at scale: over-segmentation (\pilotPredEvents{} vs.\ \pilotRefEvents{} events/video\prov{}; P/R@0.3 \pilotPrecAtThree{}/\pilotRecAtThree{}\prov{}) and loops (\pilotLoopVideos{}/\pilotN{}\prov{}; \sodac{} \pilotSodacLoop{} vs.\ \pilotSodacNoLoop{}\prov{}). Hypothesis: both rise with length.}
+\tbd{full-run results; does the trend hold on the held-out set?}
 
-\subsection{Main results (RQ2)}
-\outline{Tab.~2: B0, B1, decoding baselines, +truncation, +merging, +refinement, on YouCook2 and the held-out set; \sodac{}/CIDEr/METEOR/F1 with CIs; paired $\Delta$ vs.\ B0. Expected shape (hypothesis, not result): truncation and merging raise precision and \sodac{} mostly on long videos and leave short ones unchanged.}
-\tbd{results}
+\subsection{Finding 2: what cheap output fixes recover}
+\outline{Tab.~3: B0 vs.\ +I1, +I2, +I1+I2, repetition penalty, n-gram blocking, nucleus; paired $\Delta$\sodac{} with CI. Pilot: I1 \provLoopCutGain{} \provLoopCutCI{}\prov{}; I2 merged \provMergeDupes{}\prov{}. Interpret: over-segmentation is fragmentation into many distinct short events, not duplication, so deduplication cannot fix it. Include the top-$k$ baseline to show how much of any gain is just fewer predictions.}
+\tbd{full-run results}
 
-\subsection{Boundary refinement (RQ3)}
-\outline{Tab.~3: best-\tiou{} for caption-mode vs.\ global find vs.\ local find, per bucket, paired CI. Report the fraction of events where refinement was rejected (invalid/out-of-window).}
-\tbd{results}
+\subsection{Finding 3: self-grounding makes boundaries worse}
+\outline{Tab.~4: best-\tiou{} for caption-mode vs.\ global \texttt{find} vs.\ local \texttt{find}, per bucket, paired CI (pilot: local \provFindTiouDelta{} \provFindTiouCI{}\prov{}); verify-stage F1 (\provVerifyFoneDelta{}\prov{}). Fig.~4 (diagnosis): (a) predicted span length, caption vs.\ \texttt{find} (\provSpanShrink{} shrink\prov{}); (b) agreement histogram of caption/find \tiou{} (\provAgreeAtFive{} at 0.5\prov{}). Argue: \texttt{find} localises a short ``most typical'' moment, while DVC references mark whole steps; the extra resolution from zooming does not compensate.}
+\tbd{full-run results; check whether global \texttt{find} also shrinks spans (isolates window vs.\ mode).}
 
 \subsection{Cost}
-\outline{Tab.~4: seconds and peak VRAM per video per stage; tokens saved by early loop stopping.}
-\tbd{results}
+\outline{Tab.~5: s/video and peak VRAM for B0, I1, I2, I3; tokens saved by decode-time loop stopping.}
 
 \subsection{Qualitative examples}
-\outline{Fig.~5: two timelines (one long, one short): reference, raw, cleaned. Include one failure of the method.}
+\outline{Fig.~5: one long and one short video timeline: reference, raw, +I1, +I3 (showing span shrinkage).}

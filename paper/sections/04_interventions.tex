@@ -1,0 +1,16 @@
+\section{Inference-Time Interventions Studied}
+\label{sec:interventions}
+% These are the objects of study, not a proposed method. Describe each so it is
+% reproducible; claim nothing about them here -- results go in Sec. 6.
+
+\outline{Framing paragraph: we test three training-free interventions that a practitioner would try first, each targeting one failure from \cref{sec:problem}. All use only the same model. Each is a pure function of the model output (I1, I2) or a bounded number of extra model calls (I3), so cost is reportable.}
+
+\subsection{I1: Loop cutting}
+\outline{Detect the first index where $\hat s_i < \hat s_{i-1}-\delta$ or an (interval, caption) pair recurs; truncate there. Optional decode-time stopping criterion to save wasted tokens. Compared with repetition penalty~\cite{keskar2019ctrl} and n-gram blocking. Position against MMDuet~\cite{wang2024mmduet}, whose fix needs a multi-turn format.}
+
+\subsection{I2: Duplicate and overlap merging}
+\outline{Merge $i,j$ if \tiou{} $\ge\tau_d$ and caption similarity $\ge\sigma$; union span, keep longer caption. Report the threshold sweep to show the null result (\provMergeDupes{} merges\prov{}) is not a threshold artefact.}
+\tbd{Run the $(\tau_d,\sigma)$ sweep before claiming ``no duplicates''.}
+
+\subsection{I3: Self-grounding (refine and verify)}
+\outline{Refine: for each event cut window $W_i=[\hat s_i-p,\hat e_i+p]$, $p=\max(5\,\mathrm{s},0.5(\hat e_i-\hat s_i))$, min 8\,s; call \texttt{find}($\hat c_i$) on $W_i$; map back to global time. Under the fixed pixel budget the window is seen at higher per-frame resolution. Verify: drop events whose \texttt{find} span has \tiou{} $<\theta$ with the caption-mode span. Controls: \texttt{find} on the full video with the same text (separates ``find mode'' from ``local window''). Pre-registered decision rule from the pilot, stated verbatim.}

@@ -1,10 +1,10 @@
 \begin{abstract}
-\outline{Write LAST, after Results are frozen. Five sentences, no number that is not in numbers.tex.}
+\outline{Write LAST, after the full runs. Five sentences; every number from numbers.tex with its final (not \prov) value.}
 \begin{enumerate}
-  \item \textbf{Context.} Small (2B) video-LLMs now emit dense, timestamped event lists in one pass and are the practical option on consumer GPUs.
-  \item \textbf{Problem.} Under a fixed frame/pixel budget their DVC output degrades in identifiable ways: decoding loops with non-monotonic timestamps, heavy over-segmentation (many near-duplicate events), and coarse boundaries; the severity grows with video length.
-  \item \textbf{Method.} \method{}, a training-free post-hoc pipeline: (i) loop detection and truncation, (ii) duplicate/overlap merging, (iii) local-window boundary refinement with the model's own grounding mode (\emph{kept only if the pilot supports it}).
-  \item \textbf{Evidence.} \todo[inline]{headline \sodac{} change on held-out set, with CI; cost in extra GPU-seconds}
-  \item \textbf{Takeaway.} \todo[inline]{one sentence on what length-vs-failure analysis shows}
+  \item \textbf{Context.} 2B video-LLMs now print dense, timestamped event lists in one pass and are what runs on an 8\,GB consumer GPU, yet they are rarely evaluated with DVC metrics.
+  \item \textbf{Study.} We evaluate one such model, \marlin{}, on full YouCook2 val and a held-out VidChapters-7M test split, stratified by video length under its fixed frame/pixel budget.
+  \item \textbf{Finding 1 (failures).} Output degrades mainly by over-segmentation and decoding loops, not by missing events. \todo[inline]{final numbers + length trend}
+  \item \textbf{Finding 2 (cheap fixes).} Cutting loops recovers a small but significant amount of \sodac{}; duplicate merging is a no-op on this model. \todo[inline]{final numbers}
+  \item \textbf{Finding 3 (self-grounding).} Re-localising each event with the model's own grounding mode makes boundaries \emph{worse}: spans shrink and the two modes rarely agree, so a model's grounding head is not a free verifier for its captioning head. \todo[inline]{final numbers}
 \end{enumerate}
 \end{abstract}
