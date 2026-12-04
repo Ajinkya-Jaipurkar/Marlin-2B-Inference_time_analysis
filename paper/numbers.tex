@@ -1,0 +1,25 @@
+% numbers.tex -- the ONLY place numbers enter the paper.
+% Each macro names the run it came from. A number with no run is a \todo.
+% Re-generate from metrics.json when a run is re-scored; do not hand-edit.
+%
+% Source: runs/local/baseline-20261204-163255 (YouCook2 val, N=20, Marlin-2B,
+% default processor settings, greedy, max_new_tokens=2048). Scores x100.
+% 95% CIs: 1000-sample video-level bootstrap. PRELIMINARY: N=20 is a pilot.
+\newcommand{\pilotN}{20}
+\newcommand{\pilotSodac}{2.41}
+\newcommand{\pilotSodacCI}{[1.77, 3.18]}
+\newcommand{\pilotCider}{8.58}
+\newcommand{\pilotMeteor}{3.13}
+\newcommand{\pilotFone}{18.4}
+\newcommand{\pilotPrecAtThree}{28.6}
+\newcommand{\pilotRecAtThree}{73.3}
+\newcommand{\pilotPredEvents}{37}        % mean predicted events / video (approx.)
+\newcommand{\pilotRefEvents}{8.25}       % mean reference events / video
+\newcommand{\pilotLoopVideos}{5}         % videos that hit the 2,048-token cap with backward-timestamp loops
+\newcommand{\pilotSodacLoop}{1.1}        % SODA_c on those 5
+\newcommand{\pilotSodacNoLoop}{2.9}      % SODA_c on the other 15
+\newcommand{\pilotPeakVRAM}{7.0}         % GB, peak reserved
+% Processor facts (Marlin processor_config.json, measured with inspect_marlin.py):
+\newcommand{\procFps}{2}
+\newcommand{\procMaxFrames}{768}
+\newcommand{\procLongFrameRes}{$128{\times}224$}  % per-frame size reached by long videos under the fixed pixel budget

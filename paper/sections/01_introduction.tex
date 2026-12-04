@@ -1,0 +1,21 @@
+\section{Introduction}
+\label{sec:intro}
+
+\outline{P1 -- Task and why small models matter. Dense video captioning (DVC)~\cite{krishna2017dense} asks for a set of (start, end, caption) triples over an untrimmed video. The field moved from two-stage proposal+caption models~\cite{krishna2017dense,zhou2018masked} through set prediction~\cite{wang2021pdvc} and sequence-to-sequence pretraining~\cite{yang2023vid2seq} to general video-LLMs that print timestamps as text~\cite{ren2024timechat,huang2024vtimellm,guo2025trace}. 2B-parameter models such as \marlin{}~\cite{marlin2b} run on an 8\,GB laptop GPU, which is where many practitioners actually deploy.}
+
+\outline{P2 -- The gap. These small models are evaluated on clip-level caption benchmarks and grounding benchmarks~\cite{xu2024carebench,wang2024tarsier,zhang2025timelens}, rarely with DVC metrics (\sodac{}~\cite{fujita2020soda}, CIDEr~\cite{vedantam2015cider}, METEOR~\cite{banerjee2005meteor}) and never, to our knowledge, broken down by video length under the model's actual input budget. \marlin{} in particular has no accompanying paper and reports no DVC numbers.}
+
+\outline{P3 -- What goes wrong (preliminary, measured). On a \pilotN{}-video YouCook2 pilot, \marlin{} reaches \sodac{} \pilotSodac{} \pilotSodacCI{}. It predicts about \pilotPredEvents{} events per video against \pilotRefEvents{} in the reference, so recall at \tiou{}\,0.3 is high (\pilotRecAtThree{}) but precision is low (\pilotPrecAtThree{}). \pilotLoopVideos{}/\pilotN{} videos hit the 2,048-token cap inside a repetition loop with timestamps running backwards; those score \pilotSodacLoop{} vs.\ \pilotSodacNoLoop{} on the rest. Because the processor spends a fixed pixel budget over up to \procMaxFrames{} frames, long videos are seen at \procLongFrameRes{} per frame.}
+\tbd{Replace the N=20 pilot numbers with the full-run numbers once available; keep the pilot only if the full run is not ready.}
+
+\outline{P4 -- Why existing fixes do not apply. Training-time remedies (preference optimisation for DVC~\cite{lee2025vidchain}, temporal anchors~\cite{cheng2026taprompting}, refinement heads~\cite{wang2024timerefine}) need training compute and access to training code, which \marlin{} does not release. Generic decoding remedies (repetition penalties, nucleus/contrastive decoding~\cite{keskar2019ctrl,holtzman2020curious,su2022contrastive}) are known to trade repetition for grounding in video-LLMs~\cite{cao2026videostf} and do not address duplicate events or boundaries.}
+
+\outline{P5 -- Our approach, one paragraph. Treat the model's raw output as a noisy proposal set and clean it post hoc, using only the model itself: truncate at the first loop, merge near-duplicates, and (if supported by the pilot) re-localise each surviving event inside a short window with the model's grounding mode, where the same pixel budget buys more resolution.}
+
+\outline{P6 -- Contributions (keep to three, each falsifiable):
+\begin{enumerate}
+  \item A length-stratified failure analysis of a 2B video-LLM on DVC under its native input budget, with an automatic failure taxonomy (looped, duplicated, merged, split, mislocalised, hallucinated).
+  \item \method{}, a training-free pipeline that removes the dominant failure modes, with per-component ablations and compute cost.
+  \item Evaluation on a set the model was not trained on (ViTT~\cite{huang2020vitt} or substitute), plus a base-model control (Qwen3.5-2B) separating what the fine-tune contributes.
+\end{enumerate}}
+\evidence{Fig.~1 (teaser: raw vs.\ cleaned timeline); Tab.~2 (main); Fig.~3 (length curve).}

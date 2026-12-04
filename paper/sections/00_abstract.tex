@@ -1,0 +1,10 @@
+\begin{abstract}
+\outline{Write LAST, after Results are frozen. Five sentences, no number that is not in numbers.tex.}
+\begin{enumerate}
+  \item \textbf{Context.} Small (2B) video-LLMs now emit dense, timestamped event lists in one pass and are the practical option on consumer GPUs.
+  \item \textbf{Problem.} Under a fixed frame/pixel budget their DVC output degrades in identifiable ways: decoding loops with non-monotonic timestamps, heavy over-segmentation (many near-duplicate events), and coarse boundaries; the severity grows with video length.
+  \item \textbf{Method.} \method{}, a training-free post-hoc pipeline: (i) loop detection and truncation, (ii) duplicate/overlap merging, (iii) local-window boundary refinement with the model's own grounding mode (\emph{kept only if the pilot supports it}).
+  \item \textbf{Evidence.} \todo[inline]{headline \sodac{} change on held-out set, with CI; cost in extra GPU-seconds}
+  \item \textbf{Takeaway.} \todo[inline]{one sentence on what length-vs-failure analysis shows}
+\end{enumerate}
+\end{abstract}
