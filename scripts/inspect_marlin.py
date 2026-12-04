@@ -109,24 +109,6 @@ def main():
         print("  none matched '<x seconds>'; inspect this excerpt:")
         print("  ", re.sub(r"(<\|video_pad\|>)+", "<video_pad*N>", text)[:1500])
 
-    # What Marlin's NATIVE .caption()/.find() actually feeds the model: it calls
-    # processor.apply_chat_template directly (transformers' video processor,
-    # configured by processor_config.json), NOT qwen-vl-utils, so the FPS /
-    # FPS_MAX_FRAMES / VIDEO_MAX_PIXELS env vars may not apply to it.
-    native_model = getattr(m, "model", None)
-    if getattr(m, "use_native", False) and hasattr(native_model, "processor"):
-        vp = native_model.processor.video_processor
-        print("\n[native path] video_processor:",
-              {k: getattr(vp, k, None) for k in ("fps", "max_frames", "min_frames", "size")})
-        msgs = [{"role": "user", "content": [{"type": "video", "video": str(args.video)},
-                                             {"type": "text", "text": "x"}]}]
-        nat = native_model.processor.apply_chat_template(
-            msgs, tokenize=True, add_generation_prompt=True, return_tensors="pt", return_dict=True)
-        nthw = nat.get("video_grid_thw")
-        print("[native path] video_grid_thw:", nthw.tolist() if nthw is not None else None,
-              "| input tokens:", int(nat["input_ids"].shape[1]))
-        del nat
-
     if args.determinism:
         a = m.caption(args.video)
         b = m.caption(args.video)
