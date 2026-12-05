@@ -95,8 +95,8 @@ method:
     stall_gap: 1.0
     stall_min_run: 3
     text_sim: 0.9            # content-only rules ignore timestamps
-    text_max_repeats: 2      # cut at the 3rd near-identical caption; 0 = off
-    block_len: 2             # cut when a run of 2 captions repeats; 0 = off
+    text_max_repeats: 0      # off: hurt SODA_c on the 20 dev videos (1.95 vs 2.59); e.g. 2 = cut at the 3rd repeat
+    block_len: 0             # off by default (same dev result); e.g. 2 = cut when a run of 2 captions repeats
     block_sim: 0.9
     clamp_to_duration: true
     similarity: jaccard

@@ -56,12 +56,89 @@ def best_ref_tiou(span, refs: list[Event]) -> float:
     return max((tiou(tuple(span), (r.start, r.end)) for r in refs), default=0.0)
 
 
-def verify_inputs(raw: list[Event], stages: list[str], settings: dict, duration) -> list[Event]:
-    """Re-create the events that went into verify (stages before it are deterministic)."""
+# Settings added after a run was made: the value that reproduces that run
+# (the rule did not exist, so it never fired).
+LEGACY_OFF = {"loops": {"text_max_repeats": 0, "block_len": 0}}
+TOL = 1e-3
+
+
+def run_settings(run: Path, cfg: dict) -> tuple[dict, list[str]]:
+    """The method settings the run itself used: manifest.method_settings (written by
+    run_method), else the run's config.resolved.yaml. Never the current defaults."""
+    import dataclasses
+
+    from mdvc.method.loops import LoopSettings
+    from mdvc.method.merge import MergeSettings
+    from mdvc.method.verify import VerifySettings
+
+    notes = []
+    saved = None
+    for mp in sorted(run.glob("manifest*.json")):
+        saved = json.loads(mp.read_text()).get("method_settings")
+        if saved:
+            notes.append(f"settings from {mp.name}")
+            break
+    if not saved:
+        saved = cfg.get("method") or {}
+        notes.append("settings from config.resolved.yaml")
+    out = {}
+    for name, cls in (("loops", LoopSettings), ("merge", MergeSettings), ("verify", VerifySettings)):
+        d = dict(saved.get(name) or {})
+        known = {f.name for f in dataclasses.fields(cls)}
+        for k in sorted(set(d) - known):
+            notes.append(f"{name}.{k} ignored (unknown to this version)")
+            d.pop(k)
+        for k, v in LEGACY_OFF.get(name, {}).items():
+            if k not in d:
+                d[k] = v
+                notes.append(f"{name}.{k} missing in run, set to {v} (rule did not exist)")
+        out[name] = cls(**d)
+    return out, notes
+
+
+def _aligned(inputs: list[Event], decisions: list[dict]) -> bool:
+    for d in decisions:
+        if d["index"] >= len(inputs):
+            return False
+        c = d.get("coarse")
+        if c and (abs(inputs[d["index"]].start - c[0]) > TOL or abs(inputs[d["index"]].end - c[1]) > TOL):
+            return False
+    return len(inputs) == len(decisions)
+
+
+def verify_inputs(rec: dict, combo: str, stages: list[str], settings: dict, duration) -> tuple[list[Event] | None, str]:
+    """Re-create the events that went into verify. Returns (events, source).
+
+    1. re-run the deterministic stages before verify with the run's settings and
+       check every logged coarse span lines up;
+    2. else, when verify is the last stage, read them back from the logged
+       decisions (coarse span) and the combo's output (caption text, in order);
+    3. else give up on this video (None)."""
     from mdvc.method.pipeline import apply_stages
 
+    decisions = next(lg for lg in rec["method_log"][combo] if lg["stage"] == "verify")["decisions"]
+    raw = [Event(*x) for x in rec["systems"]["raw"]]
     pre = stages[:stages.index("verify")]
-    return apply_stages(raw, pre, settings, duration=duration)[0]
+    ev = apply_stages(raw, pre, settings, duration=duration)[0]
+    if _aligned(ev, decisions):
+        return ev, "replayed"
+    if stages[-1] != "verify":
+        return None, "misaligned"
+    outs = iter(Event(*x) for x in rec["systems"].get(combo, []))
+    rebuilt = []
+    for d in decisions:
+        if d["decision"] == "dropped":
+            if not d.get("coarse"):
+                return None, "misaligned"
+            rebuilt.append(Event(d["coarse"][0], d["coarse"][1], ""))  # text not logged
+            continue
+        o = next(outs, None)
+        if o is None:
+            return None, "misaligned"
+        if d.get("coarse"):
+            o = Event(d["coarse"][0], d["coarse"][1], o.text)
+        rebuilt.append(o)
+    return rebuilt, "from_log"
 
 
 def replay(inputs: list[Event], decisions: list[dict], thr: float, min_len: float) -> list[Event]:
@@ -156,21 +233,26 @@ def main(argv=None) -> dict:
         raise SystemExit(JAVA_HELP)
     run = Path(args.run_dir)
     cfg = load_config(run / "config.resolved.yaml", args.overrides)
-    man = json.loads((run / "manifest.json").read_text())
+    mans = sorted(run.glob("manifest*.json"))
+    if not mans:
+        raise SystemExit(f"{run}: no manifest*.json; is this a run_method run dir?")
+    man = json.loads(mans[0].read_text())
     combos = {k: v for k, v in man["combos"].items() if "verify" in v}
     if not combos:
         raise SystemExit(f"{run}: no combo with verify in {man['combos']}")
 
     from mdvc.data import load_samples
-    from mdvc.method.pipeline import settings_from_cfg
+    from mdvc.method.pipeline import apply_stages
     from mdvc.metrics.api import aggregate_by_duration, evaluate_videos
 
-    settings = settings_from_cfg(cfg)
+    settings, notes = run_settings(run, cfg)
+    for n in notes:
+        print(f"[settings] {n}")
     recs = read_predictions(run)
     samples = [s for s in load_samples(cfg) if s.video_id in recs and not recs[s.video_id].get("error")]
     edges = cfg["eval"]["duration_buckets"]
-    report: dict = {"run": str(run), "n_videos": len(samples), "verify_settings": settings["verify"].__dict__,
-                    "combos": {}}
+    report: dict = {"run": str(run), "n_videos": len(samples), "settings_notes": notes,
+                    "verify_settings": settings["verify"].__dict__, "combos": {}}
     for combo, stages in combos.items():
         rows = event_rows(samples, recs, combo, stages, settings)
         rep = {"stages": stages, "overall": summarize(rows), "by_duration": {}}
@@ -180,21 +262,49 @@ def main(argv=None) -> dict:
                 rep["by_duration"][f"[{lo:g},{hi:g})s"] = summarize(sub)
         if not args.no_replay:
             rep["replay"] = {}
-            inputs = {s.video_id: verify_inputs([Event(*x) for x in recs[s.video_id]["systems"]["raw"]],
-                                                stages, settings, s.duration) for s in samples}
+            inputs, sources = {}, {}
+            for s in samples:
+                if not any(lg.get("stage") == "verify" for lg in recs[s.video_id].get("method_log", {}).get(combo, [])):
+                    sources[s.video_id] = "no_verify_log"
+                    continue
+                ev, src = verify_inputs(recs[s.video_id], combo, stages, settings, s.duration)
+                sources[s.video_id] = src
+                if ev is not None:
+                    inputs[s.video_id] = ev
+            rep["input_recovery"] = {k: sum(v == k for v in sources.values()) for k in sorted(set(sources.values()))}
+            skipped = sorted(v for v, src in sources.items() if v not in inputs)
+            if skipped:
+                rep["replay_skipped_videos"] = skipped
+                print(f"[replay] {combo}: {len(skipped)} video(s) could not be aligned and are left out: {skipped}")
+            rsamples = [s for s in samples if s.video_id in inputs]
+            if not rsamples:
+                report["combos"][combo] = rep
+                continue
+            post = stages[stages.index("verify") + 1:]
+            vs = settings["verify"]
+            # sanity: replaying at the run's own threshold must give the logged output
+            if vs.rule == "agreement" and not vs.drop_ungrounded and not vs.drop_on_reject:
+                same = 0
+                for s in rsamples:
+                    vlog = next(lg for lg in recs[s.video_id]["method_log"][combo] if lg["stage"] == "verify")
+                    got = replay(inputs[s.video_id], vlog["decisions"], vs.min_agreement, vs.min_len)
+                    if post:
+                        got = apply_stages(got, post, settings, duration=s.duration)[0]
+                    want = [Event(*x) for x in recs[s.video_id]["systems"].get(combo, [])]
+                    same += len(got) == len(want) and all(
+                        abs(a.start - b.start) <= TOL and abs(a.end - b.end) <= TOL for a, b in zip(got, want))
+                rep["replay_reproduces_logged"] = f"{same}/{len(rsamples)}"
+                print(f"[replay] {combo}: replay at min_agreement {vs.min_agreement} reproduces the logged "
+                      f"output on {same}/{len(rsamples)} videos")
             for thr in REPLAY:
                 preds = {}
-                for s in samples:
+                for s in rsamples:
                     vlog = next(lg for lg in recs[s.video_id]["method_log"][combo] if lg["stage"] == "verify")
-                    preds[s.video_id] = replay(inputs[s.video_id], vlog["decisions"], thr, settings["verify"].min_len)
-                    # anything after verify in the combo is re-applied too
-                    post = stages[stages.index("verify") + 1:]
-                    if post:
-                        from mdvc.method.pipeline import apply_stages
-
+                    preds[s.video_id] = replay(inputs[s.video_id], vlog["decisions"], thr, vs.min_len)
+                    if post:  # anything after verify in the combo is re-applied too
                         preds[s.video_id] = apply_stages(preds[s.video_id], post, settings,
                                                          duration=s.duration)[0]
-                pv = evaluate_videos(preds, samples, cfg["eval"]["tiou_thresholds"], True,
+                pv = evaluate_videos(preds, rsamples, cfg["eval"]["tiou_thresholds"], True,
                                      seed=cfg["run"].get("seed", 0))
                 n = len(pv)
                 p = sum(x["Precision_Mean"] for x in pv) / n

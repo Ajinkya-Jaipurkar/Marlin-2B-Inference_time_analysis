@@ -194,3 +194,16 @@ def test_run_method_end_to_end(dataset, monkeypatch):
     v = rep["combos"]["loops+verify"]
     assert v["overall"]["reasons"] and set(v["replay"]) == {"0.0", "0.1", "0.3", "0.5", "1.01"}
     assert v["overall"]["shrink"]["n"] >= 1
+    n = len(v["replay"]) and sum(v["input_recovery"].values())
+    assert v["input_recovery"] == {"replayed": n} and v["replay_reproduces_logged"] == f"{n}/{n}"
+    # an older run: settings that predate the content rules, and loop settings that
+    # no longer re-create verify's input -> recovered from the logs, still reproduces
+    for mp in out.glob("manifest*.json"):
+        man = json.loads(mp.read_text())
+        loops = man["method_settings"]["loops"]
+        loops.pop("text_max_repeats"), loops.pop("block_len")
+        loops.update(restart_delta=1e9, recur_tiou=2.0, recur_sim=2.0)  # nothing fires now
+        mp.write_text(json.dumps(man))
+    v = diagnose_verify.main(["--run-dir", str(out)])["combos"]["loops+verify"]
+    assert v["input_recovery"] == {"from_log": n} and v["replay_reproduces_logged"] == f"{n}/{n}"
+    assert set(v["replay"]) == {"0.0", "0.1", "0.3", "0.5", "1.01"}
