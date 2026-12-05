@@ -95,7 +95,10 @@ def main(argv=None) -> Path:
         base = read_predictions(base_path)
     else:
         base = {r["video_id"]: r for r in read_jsonl(base_path)}
-    samples = shard_samples([s for s in load_samples(cfg) if s.video_id in base], shard)
+    # videos are only needed for verify's find() calls; scoring and CPU stages work without them
+    needs_video = any("verify" in st for st in combos.values())
+    samples = shard_samples([s for s in load_samples(cfg, require_video=needs_video) if s.video_id in base],
+                            shard)
     run_dir = make_run_dir(cfg, args.run_dir)
     needs_gpu = any("verify" in st for st in combos.values())
     model = None

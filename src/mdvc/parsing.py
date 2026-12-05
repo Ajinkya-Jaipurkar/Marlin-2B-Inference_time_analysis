@@ -5,6 +5,11 @@ optional s/sec/seconds, drop end<=start and empty text, no mm:ss) so that the
 Qwen control is parsed identically and so we can COUNT what gets dropped.
 Marlin's native parse is stored alongside for cross-checking; if the two
 disagree on a video, trust neither and look at `raw`.
+
+Two-line events: a timestamp line with no text ("<0.0 - 17.0>") takes the next
+non-empty, non-event line as its description. Qwen3.5-2B (the control) writes
+events this way; strict one-line parsing dropped them all. Marlin writes one
+line per event, so its parse is unchanged.
 """
 
 from __future__ import annotations
@@ -37,13 +42,26 @@ def parse_caption(text: str) -> tuple[str, list[Event], list[str], int]:
     dropped: list[str] = []
     scene_lines: list[str] = []
     seen_event = False
+    pending: tuple[float, float, str] | None = None   # timestamp line waiting for its text
     for ln in lines:
         m = EVENT_RE.match(ln)
+        if pending is not None and not m and not EVENTISH_RE.match(ln) \
+                and not ln.strip().lower().startswith(("scene:", "events:")):
+            s, e, _ = pending
+            pending = None
+            events.append(Event(s, e, ln.strip()))
+            continue
+        if pending is not None:
+            dropped.append(pending[2])
+            pending = None
         if m:
             seen_event = True
             s, e, desc = float(m.group(1)), float(m.group(2)), m.group(3).strip()
-            if e <= s or not desc:
+            if e <= s:
                 dropped.append(ln)
+                continue
+            if not desc:
+                pending = (s, e, ln)
                 continue
             events.append(Event(s, e, desc))
             continue
@@ -61,6 +79,8 @@ def parse_caption(text: str) -> tuple[str, list[Event], list[str], int]:
         if not seen_event:
             # Scene = "Scene:" block, or any prose before the first event.
             scene_lines.append(ln.strip())
+    if pending is not None:
+        dropped.append(pending[2])
     return " ".join(scene_lines).strip(), events, dropped, len(lines)
 
 

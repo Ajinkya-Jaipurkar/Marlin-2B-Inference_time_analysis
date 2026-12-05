@@ -186,7 +186,8 @@ def evaluate_run(run_dir: Path, cfg: dict) -> dict:
     from .types import Event
 
     recs = read_predictions(run_dir)
-    samples = [s for s in load_samples(cfg) if s.video_id in recs]
+    # scoring needs references and durations, not the video files
+    samples = [s for s in load_samples(cfg, require_video=False) if s.video_id in recs]
     systems = sorted({k for r in recs.values() for k in (r.get("systems") or {})})
     e = cfg["eval"]
     report: dict = {"n_videos": len(samples), "n_errors": sum(bool(r.get("error")) for r in recs.values()),
