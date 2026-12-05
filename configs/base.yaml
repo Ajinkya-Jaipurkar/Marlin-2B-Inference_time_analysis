@@ -37,6 +37,7 @@ model:
   revision: null             # pin a commit hash for the paper
   dtype: auto                # auto -> bf16 if supported, else fp16 (T4)
   attn_implementation: sdpa  # never "eager": 24K-token score matrices OOM
+  sdpa_gqa: auto             # auto: off below sm80 (T4), so SDPA can use the memory-efficient kernel
   device: cuda
   compile: false
   use_native: false          # true = Marlin's own caption()/find(); only valid with default video settings

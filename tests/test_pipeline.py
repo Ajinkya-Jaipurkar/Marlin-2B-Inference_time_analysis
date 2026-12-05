@@ -207,3 +207,20 @@ def test_run_method_end_to_end(dataset, monkeypatch):
     v = diagnose_verify.main(["--run-dir", str(out)])["combos"]["loops+verify"]
     assert v["input_recovery"] == {"from_log": n} and v["replay_reproduces_logged"] == f"{n}/{n}"
     assert set(v["replay"]) == {"0.0", "0.1", "0.3", "0.5", "1.01"}
+
+
+def test_gqa_sdpa_policy_and_patch():
+    import transformers.integrations.sdpa_attention as sa
+
+    from mdvc.models.hf_video_lm import apply_gqa_sdpa_policy, gqa_sdpa_policy
+
+    assert gqa_sdpa_policy("auto", (7, 5)) is False      # T4: avoid the math-kernel fallback
+    assert gqa_sdpa_policy("auto", (12, 0)) is None      # Blackwell laptop: transformers' default
+    assert gqa_sdpa_policy("auto", None) is None
+    assert gqa_sdpa_policy("on", (7, 5)) is True and gqa_sdpa_policy(False, (12, 0)) is False
+    orig = sa.use_gqa_in_sdpa
+    try:
+        note = apply_gqa_sdpa_policy("off")
+        assert note["policy"] == "off" and sa.use_gqa_in_sdpa(None, None, None) is False
+    finally:
+        sa.use_gqa_in_sdpa = orig

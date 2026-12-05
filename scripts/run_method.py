@@ -111,6 +111,8 @@ def main(argv=None) -> Path:
         name="manifest.json" if shard is None else f"manifest.shard{shard[0]}of{shard[1]}.json")
     writer = JsonlWriter(predictions_path(run_dir, shard))
     done = writer.done_ids()
+    # a video whose baseline failed is redone once the baseline has it (baseline retried)
+    done -= {vid for vid, b in base.items() if b.get("error")}
     clip_root = cfg["pilot"].get("clip_dir") or (run_dir / "clips")
 
     from tqdm import tqdm

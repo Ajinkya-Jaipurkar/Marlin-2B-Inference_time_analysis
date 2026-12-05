@@ -190,6 +190,7 @@ def evaluate_run(run_dir: Path, cfg: dict) -> dict:
     systems = sorted({k for r in recs.values() for k in (r.get("systems") or {})})
     e = cfg["eval"]
     report: dict = {"n_videos": len(samples), "n_errors": sum(bool(r.get("error")) for r in recs.values()),
+                    "n_baseline_errors": sum(bool(r.get("baseline_error")) for r in recs.values()),
                     "systems": {}}
     fail_path = run_dir / "failures.jsonl"
     fail_path.unlink(missing_ok=True)
@@ -246,6 +247,10 @@ def _print_table(report: dict) -> None:
                         for c in cols)
         print(f"{name:<24}{cells}{100 * o['F1_of_means']:>8.2f}{o['n_videos']:>6}")
     print("(x100; ± is half-width of the bootstrap 95% CI)\n")
+    bad = report.get("n_errors", 0) + report.get("n_baseline_errors", 0)
+    if bad:
+        print(f"WARNING: {bad} of {report.get('n_videos')} videos failed (error or baseline_error) and score 0; "
+              "these numbers are NOT valid results. See failures in predictions*.jsonl.\n")
 
 
 def eval_main(argv: list[str] | None = None) -> dict:
