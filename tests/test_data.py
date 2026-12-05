@@ -124,3 +124,26 @@ def test_downscale_keeps_orientation(tmp_path):
         info = probe(dst)
         assert (info["width"], info["height"]) == want
         assert abs(info["fps"] - 4) < 0.5
+
+
+def test_htstep_loader(tmp_path):
+    import json
+
+    from mdvc.data.htstep import load_htstep
+
+    (tmp_path / "tax.csv").write_text(
+        "global_step_index,activity,step_index,variation,variation_index,headline,paragraph\n"
+        "0,Make X,0,none,1,Boil the  water.,p\n1,Make X,1,none,2,Add pasta.,\n")
+    db = {"v1": {"subset": "val_seen", "duration": 100.0, "annotations": [
+              {"segment": [50, 60], "partial": "Partial Match", "id": 1},
+              {"segment": [10, 20], "partial": "Full Match", "id": 0},
+              {"segment": [30, 30], "partial": "Full Match", "id": 0}]},
+          "v2": {"subset": "train", "duration": 50.0, "annotations": [{"segment": [1, 2], "id": 0}]}}
+    (tmp_path / "a.json").write_text(json.dumps(db))
+    d = {"annotations": str(tmp_path / "a.json"), "taxonomy": str(tmp_path / "tax.csv"), "split": "val_seen"}
+    s = load_htstep(d, {"v1": "/x/v1.mp4"}, {"v1": 99.5})
+    assert [x.video_id for x in s] == ["v1"] and s[0].duration == 99.5
+    assert [(e.start, e.end, e.text) for e in s[0].references[0]] == [(10.0, 20.0, "Boil the water."),
+                                                                     (50.0, 60.0, "Add pasta.")]
+    s = load_htstep({**d, "match": "full"}, {}, {})
+    assert [e.text for e in s[0].references[0]] == ["Boil the water."] and s[0].video_path is None

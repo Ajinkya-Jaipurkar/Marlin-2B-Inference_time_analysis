@@ -35,6 +35,8 @@ def load_samples(cfg: dict, require_video: bool = True) -> list[Sample]:
         from .vitt import load_vitt as loader
     elif name == "vidchapters":
         from .vidchapters import load_vidchapters as loader
+    elif name == "htstep":
+        from .htstep import load_htstep as loader
     else:
         raise ValueError(f"unknown dataset {name!r}")
 
