@@ -37,3 +37,16 @@ def test_parse_find():
     assert parse_find("<think></think>The event happens from 3 seconds to 7 seconds.") == ((3.0, 7.0), True)
     assert parse_find("no idea") == (None, False)
     assert parse_find("From 9 to 2.") == ((2.0, 9.0), False)
+
+
+def test_two_line_events_join_their_text():
+    from mdvc.parsing import parse_caption
+
+    raw = "<0.0 - 17.0>\nTwo men introduce a racket.\n\n<17.0 - 32.0>\nThey discuss it.\n<32 - 40>\n<40 - 30>\nx"
+    scene, ev, dropped, _ = parse_caption(raw)
+    assert [(e.start, e.end, e.text) for e in ev] == [(0.0, 17.0, "Two men introduce a racket."),
+                                                      (17.0, 32.0, "They discuss it.")]
+    assert dropped == ["<32 - 40>", "<40 - 30>"] and scene == ""
+    # one-line events are unchanged, and a following "Scene:" line is never taken as text
+    scene, ev, dropped, _ = parse_caption("<0 - 5>\nScene: s\n<5 - 9> b")
+    assert [e.text for e in ev] == ["b"] and dropped == ["<0 - 5>"]
