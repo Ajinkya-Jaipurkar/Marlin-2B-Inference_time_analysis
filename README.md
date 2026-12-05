@@ -135,7 +135,7 @@ cached baseline run, so ablations never re-caption:
 
 | Stage | What it does | Cost | Key settings (`configs/base.yaml: method`) |
 |---|---|---|---|
-| `loops` | Cuts generation loops in emission order: start time jumps back (restart), an earlier event recurs (tIoU + caption similarity), one caption walks along the timeline (stall), and two content-only rules that ignore timestamps: the same caption repeats more than `text_max_repeats` times (text_repeat), or a run of `block_len` captions repeats (block_repeat, cut at the start of the repeated run). Truncate at the first firing, or drop only offenders. Clamps to the video length. | CPU | `mode`, `restart_delta`, `recur_tiou`, `recur_sim`, `stall_*`, `text_sim`, `text_max_repeats`, `block_len`, `block_sim` |
+| `loops` | Cuts generation loops in emission order: start time jumps back (restart), an earlier event recurs (tIoU + caption similarity), one caption walks along the timeline (stall), and two content-only rules that ignore timestamps: the same caption repeats more than `text_max_repeats` times (text_repeat), or a run of `block_len` captions repeats (block_repeat, cut at the start of the repeated run). Both are off by default: on the 20 dev videos they lowered SODA_c (1.95 vs 2.59). Truncate at the first firing, or drop only offenders. Clamps to the video length. | CPU | `mode`, `restart_delta`, `recur_tiou`, `recur_sim`, `stall_*`, `text_sim`, `text_max_repeats`, `block_len`, `block_sim` |
 | `merge` | Temporal NMS plus caption-similarity merging of duplicates; optional adjacent merge. | CPU | `tau`, `sigma`, `max_gap`, `span` (union/mean), `caption` (longer/first) |
 | `verify` | Self-verification: re-grounds each event with the model's own `find()` on a local window (native 2 FPS, the pixel budget spent on the window). Keeps the refined span only under a rule: `valid`, `agreement` with the caption span, or `consistency` across two window sizes. Can drop events `find()` cannot ground. | 1-2 `find()` calls per event | `pad_*`, `rule`, `min_agreement`, `min_consistency`, `drop_ungrounded`, `total_pixels` |
 
@@ -177,7 +177,8 @@ uv run python scripts/compare_runs.py --sys greedy=runs/local/baseline-<stamp> \
 
 # why verify hurts: span shrink, window-edge answers, tIoU(find, caption),
 # per-event distance to the reference (coarse vs find), and min_agreement
-# 0 / 0.1 / 0.3 / 0.5 / never replayed on the logged answers (no new find() calls)
+# 0 / 0.1 / 0.3 / 0.5 / never replayed on the logged answers (no new find() calls),
+# using the run's own saved settings (manifest), not the current defaults
 uv run python scripts/diagnose_verify.py --run-dir runs/local/method-<stamp>
 ```
 

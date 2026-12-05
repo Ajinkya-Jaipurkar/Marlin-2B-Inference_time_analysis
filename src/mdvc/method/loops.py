@@ -15,7 +15,9 @@ cycling through the same captions):
                 earlier events, wherever they are in time
   block_repeat  the last block_len captions repeat an earlier run of
                 block_len consecutive captions (A B C A B -> cut at the 2nd A)
-Set text_max_repeats / block_len to 0 to disable a content rule.
+Both content rules are off by default (0): on the 20 dev videos they lowered
+SODA_c (1.95 vs 2.59 for restart/recurrence/stall alone). Enable with
+text_max_repeats / block_len > 0.
 
 Events are taken in EMISSION order (the order the model wrote them), never
 re-sorted, because sorting hides restarts.
@@ -46,8 +48,8 @@ class LoopSettings:
     stall_gap: float = 1.0          # seconds between consecutive same-caption events
     stall_min_run: int = 3          # >= this many in a row counts as a stall
     text_sim: float = 0.9
-    text_max_repeats: int = 2       # fire on the (n+1)-th near-identical caption; 0 = off
-    block_len: int = 2              # repeated run of this many captions; 0 = off
+    text_max_repeats: int = 0       # fire on the (n+1)-th near-identical caption; 0 = off (default)
+    block_len: int = 0              # repeated run of this many captions; 0 = off (default)
     block_sim: float = 0.9
     clamp_to_duration: bool = True
     similarity: str = "jaccard"
