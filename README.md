@@ -188,6 +188,11 @@ uv run python scripts/diagnose_verify.py --run-dir runs/local/method-<stamp>
 a NaN guard that reloads in fp32 once on non-finite logits, and attention
 fallback sdpa -> eager. The Qwen3.5-2B control uses `configs/kaggle_qwen.yaml`.
 
+**Kaggle, held-out VidChapters-7M (T4 x2):** `kaggle/vidchapters.ipynb` fetches the
+200-video test subset (50 per duration bucket) and runs the same stages with
+`DATASET=vidchapters` (run dirs prefixed `vc_`; Qwen control via
+`configs/kaggle_qwen_vidchapters.yaml`).
+
 ## Metrics
 
 Vid2Seq's evaluator (vendored from Scenic, Apache-2.0), scored with the COCO

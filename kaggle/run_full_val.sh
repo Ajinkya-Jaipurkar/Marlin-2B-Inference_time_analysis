@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Full YouCook2-val runs on Kaggle (GPU T4 x2). UNTESTED on Kaggle itself.
+# Full runs on Kaggle (GPU T4 x2). UNTESTED on Kaggle itself.
+# Dataset: DATASET=youcook2 (default, YouCook2 val) or DATASET=vidchapters
+# (held-out VidChapters-7M test subset; VC=<folder made by fetch_vidchapters_hf.py>).
 #
 #   bash kaggle/run_full_val.sh smoke      # 4 videos, 1 GPU: check speed, NaNs, outputs FIRST
 #   bash kaggle/run_full_val.sh baseline   # Marlin B0, sharded over all GPUs
@@ -24,7 +26,18 @@ STAGE=${1:?stage: smoke|baseline|method|control|control_method|eval}
 RUNS=${RUNS:-/kaggle/working/runs}
 NGPU=${NGPU:-$(python -c "import torch; print(max(1, torch.cuda.device_count()))")}
 ABLATE=${ABLATE:-"loops,loops+merge,loops+merge+verify,loops+verify,merge+verify"}
+DATASET=${DATASET:-youcook2}
+case "$DATASET" in
+  youcook2)    CFG=configs/kaggle.yaml;             QCFG=configs/kaggle_qwen.yaml;             P="" ;;
+  vidchapters) CFG=configs/kaggle_vidchapters.yaml; QCFG=configs/kaggle_qwen_vidchapters.yaml; P="vc_" ;;
+  *) echo "unknown DATASET $DATASET (youcook2|vidchapters)"; exit 2 ;;
+esac
 SETS=(--set "run.output_root=$RUNS")
+if [[ "$DATASET" == vidchapters && -n "${VC:-}" ]]; then
+  SETS+=(--set "data.annotations=$VC/chapters_test.json" --set "data.video_dir=$VC/videos"
+         --set "data.durations_file=$VC/durations.json"
+         --set "data.ids_file=$VC/${VC_IDS:-ids_test_b0-120-300-600-900_n50_s0.txt}")
+fi
 [[ -n "${ANN:-}" ]] && SETS+=(--set "data.annotations=$ANN")
 [[ -n "${VIDEOS:-}" ]] && SETS+=(--set "data.video_dir=$VIDEOS")
 mkdir -p "$RUNS/logs"
@@ -44,9 +57,9 @@ sharded() {  # sharded <name> <cmd...>: one process per GPU, wait for all
 
 case "$STAGE" in
   smoke)
-    python scripts/run_baseline.py --config configs/kaggle.yaml "${SETS[@]}" \
-      --set data.limit=4 --run-dir "$RUNS/smoke" --no-eval
-    python - "$RUNS/smoke" <<'PY'
+    python scripts/run_baseline.py --config "$CFG" "${SETS[@]}" \
+      --set data.limit=4 --run-dir "$RUNS/${P}smoke" --no-eval
+    python - "$RUNS/${P}smoke" <<'PY'
 import json, sys, pathlib
 for line in pathlib.Path(sys.argv[1], "predictions.jsonl").read_text().splitlines():
     r = json.loads(line); c = r.get("caption") or {}; p = c.get("profile") or {}
@@ -56,20 +69,20 @@ for line in pathlib.Path(sys.argv[1], "predictions.jsonl").read_text().splitline
 PY
     ;;
   baseline)
-    sharded marlin_base python scripts/run_baseline.py --config configs/kaggle.yaml "${SETS[@]}" \
-      --run-dir "$RUNS/marlin_base" ;;
+    sharded ${P}marlin_base python scripts/run_baseline.py --config "$CFG" "${SETS[@]}" \
+      --run-dir "$RUNS/${P}marlin_base" ;;
   method)
-    sharded marlin_method python scripts/run_method.py --config configs/kaggle.yaml "${SETS[@]}" \
-      --baseline "$RUNS/marlin_base" --ablate "$ABLATE" --run-dir "$RUNS/marlin_method" ;;
+    sharded ${P}marlin_method python scripts/run_method.py --config "$CFG" "${SETS[@]}" \
+      --baseline "$RUNS/${P}marlin_base" --ablate "$ABLATE" --run-dir "$RUNS/${P}marlin_method" ;;
   control)
-    sharded qwen_base python scripts/run_baseline.py --config configs/kaggle_qwen.yaml "${SETS[@]}" \
-      --run-dir "$RUNS/qwen_base" ;;
+    sharded ${P}qwen_base python scripts/run_baseline.py --config "$QCFG" "${SETS[@]}" \
+      --run-dir "$RUNS/${P}qwen_base" ;;
   control_method)
-    sharded qwen_method python scripts/run_method.py --config configs/kaggle_qwen.yaml "${SETS[@]}" \
-      --baseline "$RUNS/qwen_base" --ablate "$ABLATE" --run-dir "$RUNS/qwen_method" ;;
+    sharded ${P}qwen_method python scripts/run_method.py --config "$QCFG" "${SETS[@]}" \
+      --baseline "$RUNS/${P}qwen_base" --ablate "$ABLATE" --run-dir "$RUNS/${P}qwen_method" ;;
   eval)
     for d in marlin_base marlin_method qwen_base qwen_method; do
-      [[ -d "$RUNS/$d" ]] && python scripts/evaluate.py --run-dir "$RUNS/$d" "${SETS[@]}"
+      if [[ -d "$RUNS/$P$d" ]]; then python scripts/evaluate.py --run-dir "$RUNS/$P$d" "${SETS[@]}"; fi
     done ;;
   *) echo "unknown stage $STAGE"; exit 2 ;;
 esac
