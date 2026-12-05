@@ -61,11 +61,19 @@ case "$STAGE" in
       --set data.limit=4 --run-dir "$RUNS/${P}smoke" --no-eval
     python - "$RUNS/${P}smoke" <<'PY'
 import json, sys, pathlib
+recs = {}
 for line in pathlib.Path(sys.argv[1], "predictions.jsonl").read_text().splitlines():
-    r = json.loads(line); c = r.get("caption") or {}; p = c.get("profile") or {}
+    r = json.loads(line); recs[r["video_id"]] = r   # later lines (retries) win
+for r in recs.values():
+    c = r.get("caption") or {}; p = c.get("profile") or {}
     print(r["video_id"], f'{r["duration"]:.0f}s', "events", len((r.get("systems") or {}).get("marlin", [])),
           f'{p.get("wall_s", 0):.0f}s/video', "peakMB", p.get("peak_reserved_mb"),
-          "note", r.get("note"), "error", (r.get("error") or "")[:80])
+          "note", r.get("note"), "error", (r.get("error") or "")[:160])
+bad = [v for v, r in recs.items() if r.get("error") or not (r.get("systems") or {}).get("marlin")]
+if bad:
+    sys.exit(f"SMOKE FAILED: {len(bad)}/{len(recs)} videos errored or produced no events. "
+             "Do not start the full run; send this output.")
+print("SMOKE OK")
 PY
     ;;
   baseline)

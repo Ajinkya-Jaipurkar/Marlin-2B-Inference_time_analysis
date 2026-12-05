@@ -74,6 +74,61 @@ def attn_candidates(requested: str) -> list[str]:
     return [a for i, a in enumerate(order) if a and a not in order[:i]]
 
 
+def gqa_sdpa_policy(setting, capability) -> bool | None:
+    """Whether to let transformers call SDPA with enable_gqa (None = leave its default).
+
+    Qwen3.5's full-attention layers use grouped KV heads. With enable_gqa, PyTorch
+    only has the flash and math kernels; flash needs sm80+, so on a T4 (sm75) every
+    long prompt fell back to the math kernel and materialized the full score matrix
+    (a 6.3 GiB allocation per call, OOM on 200/200 VidChapters videos). Without it,
+    transformers repeats K/V (small) and SDPA can use the memory-efficient kernel."""
+    if setting in (True, "on", "true"):
+        return True
+    if setting in (False, "off", "false"):
+        return False
+    if capability is None:
+        return None
+    return False if tuple(capability) < (8, 0) else None
+
+
+def apply_gqa_sdpa_policy(setting) -> dict:
+    note = {"sdpa_gqa": setting}
+    try:
+        import torch
+
+        cap = torch.cuda.get_device_capability(0) if torch.cuda.is_available() else None
+    except Exception:
+        cap = None
+    policy = gqa_sdpa_policy(setting, cap)
+    note.update(capability=cap, policy="default" if policy is None else ("forced_on" if policy else "off"))
+    if policy is not None:
+        try:
+            import transformers.integrations.sdpa_attention as sa
+
+            if not hasattr(sa, "_mdvc_orig_use_gqa"):
+                sa._mdvc_orig_use_gqa = sa.use_gqa_in_sdpa
+            sa.use_gqa_in_sdpa = (lambda *a, **k: True) if policy else (lambda *a, **k: False)
+        except (ImportError, AttributeError) as e:
+            note["error"] = f"{type(e).__name__}: {e}"
+    if cap is not None and tuple(cap) < (8, 0):
+        note["mem_efficient_probe"] = probe_mem_efficient()
+    return note
+
+
+def probe_mem_efficient(head_dim: int = 256) -> str:
+    """Can SDPA's memory-efficient kernel run a causal fp16 call at this head dim?"""
+    try:
+        import torch
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+
+        q = torch.randn(1, 2, 64, head_dim, device="cuda", dtype=torch.float16)
+        with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
+            torch.nn.functional.scaled_dot_product_attention(q, q, q, is_causal=True)
+        return "ok"
+    except Exception as e:  # report, do not fail the load
+        return f"unavailable: {type(e).__name__}: {str(e)[:200]}"
+
+
 class HFVideoLM:
     auto_class = "AutoModelForImageTextToText"
 
@@ -118,7 +173,9 @@ class HFVideoLM:
         else:
             raise RuntimeError(f"could not load with any attention implementation: {errors}")
         self.load_notes = {"dtype": str(self.dtype), "attn_implementation": self.attn_implementation,
-                           "attn_fallback_errors": errors}
+                           "attn_fallback_errors": errors,
+                           "sdpa": apply_gqa_sdpa_policy(m.get("sdpa_gqa", "auto"))}
+        print(f"[model] {self.load_notes['sdpa']}")
         if errors:
             print(f"[model] attention fallback -> {self.attn_implementation}: {errors}")
         if not has_accelerate():
