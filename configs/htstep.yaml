@@ -1,0 +1,20 @@
+# HT-Step val_seen: held-out, step-level instructional set (wikiHow step headlines).
+# Not in Marlin-2B's declared training data; val_seen shares no videos with COIN or
+# ActivityNet v1.3 (checked 2026-12-05). Videos are HowTo100M (YouTube): Qwen3.5's
+# and Marlin's undisclosed pretraining may include them, so say "not in Marlin's
+# declared data". Build with scripts/fetch_htstep.py on the laptop.
+extends: local.yaml
+
+run:
+  name: htstep_baseline
+
+data:
+  dataset: htstep
+  annotations: data/htstep/annotations.json
+  taxonomy: data/htstep/taxonomy.csv
+  split: val_seen
+  match: all                 # all | full (Full Match segments only)
+  ids_file: data/htstep/ids_val_seen_n200_s0.txt
+  video_dir: data/htstep/videos
+  durations_file: data/htstep/durations.json
+  limit: null
