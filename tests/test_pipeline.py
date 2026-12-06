@@ -291,3 +291,43 @@ def test_wemm_drop_audio_modules():
     assert note["dropped"] == ["audio_tower", "audio_qformer"]
     assert note["dropped_params"] == 2 * (16 + 4) + (8 + 2)
     assert isinstance(m.audio_tower, nn.Identity) and isinstance(m.visual, nn.Linear)
+
+
+def test_sample_annotation_roundtrip(tmp_path):
+    import csv
+    import json
+    import subprocess
+    from pathlib import Path
+    import sys
+
+    rows = []
+    for v in ("vidA", "vidB"):
+        for i in range(30):
+            rows.append({"category": "unmatched_pred", "needs_human": True, "system": "raw", "ref_set": 1,
+                         "video_id": v, "pred_idx": [i], "pred_span": [[i * 2.0, i * 2.0 + 1]],
+                         "pred_text": ["stir the pot" if i % 5 == 0 else f"step {i}"]})
+        for j in range(5):
+            rows.append({"category": "missed", "needs_human": True, "system": "raw", "ref_set": 1,
+                         "video_id": v, "ref_idx": [j], "ref_span": [[j * 10.0, j * 10.0 + 5]],
+                         "ref_text": [f"ref {j}"]})
+    rows.append({"category": "missed", "needs_human": True, "system": "loops", "ref_set": 1,
+                 "video_id": "vidA", "ref_idx": [0], "ref_span": [[0, 1]], "ref_text": ["x"]})
+    (tmp_path / "failures.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    script = str(Path(__file__).resolve().parents[1] / "scripts" / "sample_annotation.py")
+    r = subprocess.run([sys.executable, script, "--run-dir", str(tmp_path), "--n-pred", "20",
+                        "--n-missed", "6"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = tmp_path / "annotate_sample.csv"
+    got = list(csv.DictReader(open(out)))
+    assert len(got) == 26 and sum(x["category"] == "missed" for x in got) == 6
+    assert all(x["youtube"].startswith("https://youtu.be/vid") for x in got)
+    for x in got:
+        x["human_label"] = "hallucinated" if x["category"] == "unmatched_pred" else "truly_missed"
+    with open(out, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(got[0]))
+        w.writeheader()
+        w.writerows(got)
+    r = subprocess.run([sys.executable, script, "--run-dir", str(tmp_path), "--summarize"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "hallucinated" in r.stdout and "20/20 labelled" in r.stdout
