@@ -265,11 +265,13 @@ uv venv .venv-wemm
 uv pip install --python .venv-wemm --override envs/wemm-overrides.txt -e . scipy soundfile librosa   # audio stack WeMM imports even for video
 .venv-wemm/bin/python -c "import transformers; print(transformers.__version__)"   # 5.2.0
 # smoke test: 5 YouCook2 videos
-.venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=5 --set run.name=wemm_smoke
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=5 --set run.name=wemm_smoke
 # full runs (laptop)
 .venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=null
 .venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm_htstep.yaml
 ```
+The audio branch (Whisper encoder + Q-Former, ~1.3 GB) is unloaded after loading
+(`model.drop_audio: true`, recorded in the manifest); without that 8 GB OOMs.
 Scoring and the post-hoc analysis scripts run in the main env (`uv run ...`) as usual.
 
 ## Untested (be explicit about this in any write-up)
