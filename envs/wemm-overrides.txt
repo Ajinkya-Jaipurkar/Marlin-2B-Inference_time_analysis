@@ -1,0 +1,3 @@
+# WeMM-Video-2B remote code needs transformers 5.2.0 (upstream pin); 5.7+ fails at load
+# with "apply_rotary_pos_emb is not decorated with @use_kernel_forward_from_hub".
+transformers==5.2.0
