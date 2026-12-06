@@ -224,3 +224,45 @@ def test_gqa_sdpa_policy_and_patch():
         assert note["policy"] == "off" and sa.use_gqa_in_sdpa(None, None, None) is False
     finally:
         sa.use_gqa_in_sdpa = orig
+
+
+def test_wemm_video_item_and_prepare():
+    """WeMM takes video sampling per message; None settings fall back to the checkpoint."""
+    from mdvc.models.wemm import WeMMVideoLM, video_item
+
+    v = {"fps": 2.0, "min_frames": 4, "max_frames": 768, "total_pixels": 25165824, "min_pixels": None}
+    item = video_item("/x.mp4", v)
+    assert item == {"type": "video", "video": "/x.mp4", "fps": 2.0, "min_frames": 4,
+                    "max_frames": 768, "total_pixels": 25165824}
+
+    seen = {}
+
+    class Inputs(dict):
+        def to(self, **kw):
+            seen["to"] = kw
+            return self
+
+    class Proc:
+        wemm_defaults = {"fps": 2.0, "max_frames": 128}
+
+        def apply_chat_template(self, messages, **kw):
+            seen["messages"], seen["kw"] = messages, kw
+            return Inputs()
+
+    class Model:
+        device, dtype = "cpu", "bf16"
+
+    m = WeMMVideoLM.__new__(WeMMVideoLM)
+    m.cfg = {"video": {"fps": 2.0, "min_frames": 4, "max_frames": 768, "total_pixels": 25165824},
+             "model": {"chat_template_kwargs": {"enable_thinking": False}}}
+    m.processor, m.model = Proc(), Model()
+    d = m.configure_video_processor()
+    assert d["processor_defaults"]["wemm_defaults"]["max_frames"] == 128
+    m._prepare("/x.mp4", "Describe.")
+    content = seen["messages"][0]["content"]
+    assert content[0]["type"] == "video" and content[0]["max_frames"] == 768
+    assert content[1] == {"type": "text", "text": "Describe."}
+    assert seen["kw"]["enable_thinking"] is False and seen["to"] == {"device": "cpu", "dtype": "bf16"}
+    with m.video_override(total_pixels=1000):
+        assert m.video["total_pixels"] == 1000
+    assert m.video["total_pixels"] == 25165824

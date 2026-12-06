@@ -11,4 +11,8 @@ def load_model(cfg: dict):
         from .hf_video_lm import HFVideoLM
 
         return HFVideoLM(cfg)
+    if name == "wemm":
+        from .wemm import WeMMVideoLM
+
+        return WeMMVideoLM(cfg)
     raise ValueError(f"unknown model.name {name!r}")
