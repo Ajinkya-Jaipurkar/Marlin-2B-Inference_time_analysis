@@ -247,6 +247,26 @@ tokens) and record it; it applies to both models. Always `attn_implementation:
 sdpa`. Measured VRAM per call is in each predictions record
 (`profile.peak_reserved_mb`).
 
+## WeMM-Video-2B (third model, same backbone)
+
+`tencent/WeMM-Video-2B` (bf16, not the GGUF) shares Qwen3.5-2B's text and vision
+architecture; it is a general omni-modal model with no dense-captioning or
+timestamp claims and undisclosed training data. `model.name: wemm` feeds video
+only (no soundtrack) with the same prompt, greedy decoding and video spec
+(2 FPS, up to 768 frames, 25.2M pixel budget) as Marlin and the Qwen control.
+Upstream pins `transformers==5.2.0`; this repo uses >=5.7, which is untested
+with WeMM's remote code.
+
+```bash
+# 1. record the exact checkpoint, then pin it in configs/wemm.yaml (model.revision)
+uv run python -c "import transformers, huggingface_hub as h; print(transformers.__version__, h.model_info('tencent/WeMM-Video-2B').sha)"
+# 2. smoke test: 5 YouCook2 videos
+uv run python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=5 --set run.name=wemm_smoke
+# 3. full runs (laptop)
+uv run python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=null
+uv run python scripts/run_baseline.py --config configs/wemm_htstep.yaml
+```
+
 ## Untested (be explicit about this in any write-up)
 
 * Real model calls: the shared input path (`models/hf_video_lm.py`) is written

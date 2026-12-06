@@ -1,0 +1,13 @@
+# Tencent WeMM-Video-2B (bf16 transformers checkpoint, not the GGUF): same
+# prompt, greedy decoding and video spec as Marlin and the Qwen control.
+# Pin revision to the full commit SHA (README: WeMM-Video-2B prints it).
+extends: local.yaml
+
+run:
+  name: wemm
+
+model:
+  name: wemm
+  hf_id: tencent/WeMM-Video-2B
+  revision: null
+  chat_template_kwargs: {enable_thinking: false}

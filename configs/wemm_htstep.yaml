@@ -1,0 +1,11 @@
+# WeMM-Video-2B on HT-Step val_seen (laptop): data from htstep.yaml, model from wemm.yaml.
+extends: htstep.yaml
+
+run:
+  name: wemm_htstep
+
+model:
+  name: wemm
+  hf_id: tencent/WeMM-Video-2B
+  revision: null
+  chat_template_kwargs: {enable_thinking: false}
