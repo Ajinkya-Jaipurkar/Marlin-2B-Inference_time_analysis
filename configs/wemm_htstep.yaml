@@ -7,5 +7,5 @@ run:
 model:
   name: wemm
   hf_id: tencent/WeMM-Video-2B
-  revision: null
+  revision: 25489dbd42ee5c7caacab368baeeef9a4e035bd6   # main on 2026-12-06 ("Update README.md")
   chat_template_kwargs: {enable_thinking: false}

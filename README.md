@@ -254,18 +254,23 @@ architecture; it is a general omni-modal model with no dense-captioning or
 timestamp claims and undisclosed training data. `model.name: wemm` feeds video
 only (no soundtrack) with the same prompt, greedy decoding and video spec
 (2 FPS, up to 768 frames, 25.2M pixel budget) as Marlin and the Qwen control.
-Upstream pins `transformers==5.2.0`; this repo uses >=5.7, which is untested
-with WeMM's remote code.
+Its remote code needs `transformers==5.2.0` (upstream pin): under the 5.7+ that
+Marlin needs it fails at load (`apply_rotary_pos_emb is not decorated with
+@use_kernel_forward_from_hub`). So WeMM runs from a separate `.venv-wemm` with
+only transformers overridden; everything else is this project. The checkpoint
+and its remote code are pinned by `model.revision` in `configs/wemm*.yaml`.
 
 ```bash
-# 1. record the exact checkpoint, then pin it in configs/wemm.yaml (model.revision)
-uv run python -c "import transformers, huggingface_hub as h; print(transformers.__version__, h.model_info('tencent/WeMM-Video-2B').sha)"
-# 2. smoke test: 5 YouCook2 videos
-uv run python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=5 --set run.name=wemm_smoke
-# 3. full runs (laptop)
-uv run python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=null
-uv run python scripts/run_baseline.py --config configs/wemm_htstep.yaml
+uv venv .venv-wemm
+uv pip install --python .venv-wemm --override envs/wemm-overrides.txt -e . scipy soundfile librosa   # audio stack WeMM imports even for video
+.venv-wemm/bin/python -c "import transformers; print(transformers.__version__)"   # 5.2.0
+# smoke test: 5 YouCook2 videos
+.venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=5 --set run.name=wemm_smoke
+# full runs (laptop)
+.venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm.yaml --set data.limit=null
+.venv-wemm/bin/python scripts/run_baseline.py --config configs/wemm_htstep.yaml
 ```
+Scoring and the post-hoc analysis scripts run in the main env (`uv run ...`) as usual.
 
 ## Untested (be explicit about this in any write-up)
 

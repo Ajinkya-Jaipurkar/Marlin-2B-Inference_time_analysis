@@ -1,4 +1,5 @@
 .venv/
+.venv-wemm/
 __pycache__/
 *.pyc
 .pytest_cache/
