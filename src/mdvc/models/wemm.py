@@ -13,6 +13,7 @@ Smoke-test on 5 videos first (README: WeMM-Video-2B).
 
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
 
 from .hf_video_lm import HFVideoLM
@@ -33,7 +34,42 @@ def video_item(path: str, video: dict, keys=SAMPLING_KEYS) -> dict:
     return item
 
 
+AUDIO_PATTERN = r"whisper|qformer|bert|audio"
+
+
+def drop_audio_modules(model, pattern: str = AUDIO_PATTERN) -> dict:
+    """Replace the audio branch (Whisper encoder + Q-Former) with nn.Identity.
+
+    Video-only input never calls it, and on 8 GB it is the difference between
+    fitting and OOM (~0.65B params, ~1.3 GB in bf16). Matches the outermost
+    submodules whose class or attribute name fits `pattern`; returns what was
+    dropped so the manifest records it.
+    """
+    import torch
+
+    rx = re.compile(pattern, re.I)
+    dropped, n_params = [], 0
+    for name, mod in list(model.named_modules()):
+        if not name or any(name.startswith(d + ".") for d in dropped):
+            continue
+        leaf = name.rsplit(".", 1)[-1]
+        if rx.search(type(mod).__name__) or rx.search(leaf):
+            parent = model.get_submodule(name.rsplit(".", 1)[0]) if "." in name else model
+            n_params += sum(p.numel() for p in mod.parameters())
+            setattr(parent, leaf, torch.nn.Identity())
+            dropped.append(name)
+    if dropped and torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return {"dropped": dropped, "dropped_params": n_params}
+
+
 class WeMMVideoLM(HFVideoLM):
+    def load_weights(self, dtype: str) -> None:
+        super().load_weights(dtype)
+        if self.cfg["model"].get("drop_audio", True):
+            self.load_notes["audio"] = drop_audio_modules(self.model)
+            print(f"[model] audio branch: {self.load_notes['audio']}")
+
     def configure_video_processor(self) -> dict:
         from ..video import video_settings
 

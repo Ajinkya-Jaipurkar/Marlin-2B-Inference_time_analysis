@@ -266,3 +266,28 @@ def test_wemm_video_item_and_prepare():
     with m.video_override(total_pixels=1000):
         assert m.video["total_pixels"] == 1000
     assert m.video["total_pixels"] == 25165824
+
+
+def test_wemm_drop_audio_modules():
+    import torch.nn as nn
+
+    from mdvc.models.wemm import drop_audio_modules
+
+    class WhisperEncoder(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.layers = nn.ModuleList([nn.Linear(4, 4) for _ in range(2)])
+
+    class Model(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.visual = nn.Linear(4, 4)
+            self.language_model = nn.Linear(4, 4)
+            self.audio_tower = WhisperEncoder()
+            self.audio_qformer = nn.Linear(4, 2)
+
+    m = Model()
+    note = drop_audio_modules(m)
+    assert note["dropped"] == ["audio_tower", "audio_qformer"]
+    assert note["dropped_params"] == 2 * (16 + 4) + (8 + 2)
+    assert isinstance(m.audio_tower, nn.Identity) and isinstance(m.visual, nn.Linear)
