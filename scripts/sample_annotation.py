@@ -93,7 +93,8 @@ def summarize(path: Path) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run-dir", required=True, type=Path)
-    ap.add_argument("--system", default="raw")
+    ap.add_argument("--system", default=None,
+                    help="system to sample (default: the run's only system, else 'raw')")
     ap.add_argument("--n-pred", type=int, default=100)
     ap.add_argument("--n-missed", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
@@ -106,7 +107,14 @@ def main() -> int:
     if out.exists():
         print(f"{out} exists; not overwriting your labels (use --out for a new file)")
         return 1
+    if a.system is None:
+        found = {json.loads(l).get("system") for l in open(a.run_dir / "failures.jsonl")}
+        a.system = found.pop() if len(found) == 1 else "raw"
+        print(f"system: {a.system} (found {sorted(found | {a.system})})")
     rows = load_rows(a.run_dir, a.system)
+    if not rows:
+        print(f"no rows to label for system {a.system!r}; pass --system")
+        return 1
     picked = sample(rows, a.n_pred, a.n_missed, a.seed)
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore")

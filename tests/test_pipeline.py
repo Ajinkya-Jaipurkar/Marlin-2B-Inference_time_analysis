@@ -303,14 +303,14 @@ def test_sample_annotation_roundtrip(tmp_path):
     rows = []
     for v in ("vidA", "vidB"):
         for i in range(30):
-            rows.append({"category": "unmatched_pred", "needs_human": True, "system": "raw", "ref_set": 1,
+            rows.append({"category": "unmatched_pred", "needs_human": True, "system": "marlin", "ref_set": 1,
                          "video_id": v, "pred_idx": [i], "pred_span": [[i * 2.0, i * 2.0 + 1]],
                          "pred_text": ["stir the pot" if i % 5 == 0 else f"step {i}"]})
         for j in range(5):
-            rows.append({"category": "missed", "needs_human": True, "system": "raw", "ref_set": 1,
+            rows.append({"category": "missed", "needs_human": True, "system": "marlin", "ref_set": 1,
                          "video_id": v, "ref_idx": [j], "ref_span": [[j * 10.0, j * 10.0 + 5]],
                          "ref_text": [f"ref {j}"]})
-    rows.append({"category": "missed", "needs_human": True, "system": "loops", "ref_set": 1,
+    rows.append({"category": "missed", "needs_human": True, "system": "marlin", "ref_set": 2,
                  "video_id": "vidA", "ref_idx": [0], "ref_span": [[0, 1]], "ref_text": ["x"]})
     (tmp_path / "failures.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     script = str(Path(__file__).resolve().parents[1] / "scripts" / "sample_annotation.py")
